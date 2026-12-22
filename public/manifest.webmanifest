@@ -1,7 +1,7 @@
 {
-  "name": "Noël scellé",
-  "short_name": "Noël scellé",
-  "description": "Un ciel de messages scellés pour Noël, sans compte et sans spoiler.",
+  "name": "Noël & Nouvel An",
+  "short_name": "Fêtes scellées",
+  "description": "Un ciel de messages scellés pour Noël et le Nouvel An, sans compte et sans spoiler.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

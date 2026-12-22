@@ -3,6 +3,7 @@ import { formatUnlock } from '../lib/time'
 
 export default function SkyBoard({ sky, stars }) {
   const isAdvent = sky.mode === 'advent'
+  const isNewYear = sky.mode === 'newyear'
   const revealed = stars.filter((star) => star.revealed).length
   const bySlot = new Map(stars.map((star) => [star.slot, star]))
   const cells = isAdvent ? Array.from({ length: 24 }, (_, i) => bySlot.get(i + 1) || { slot: i + 1, empty: true }) : stars
@@ -10,7 +11,9 @@ export default function SkyBoard({ sky, stars }) {
   return (
     <section className="sky-section">
       <div className="sky-heading">
-        <span className="eyebrow">{isAdvent ? 'Calendrier de l’avent' : 'La nuit du 24'}</span>
+        <span className="eyebrow">
+          {isAdvent ? 'Calendrier de l’avent' : isNewYear ? 'Réveillon du Nouvel An' : 'La nuit du 24'}
+        </span>
         <h2>{revealed} étoile{revealed > 1 ? 's' : ''} allumée{revealed > 1 ? 's' : ''} sur {isAdvent ? '24' : stars.length}</h2>
       </div>
 

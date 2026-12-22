@@ -10,8 +10,19 @@ export function ownerRecoveryUrl(code, token) {
   return buildUrl({ code, token })
 }
 
-export function whatsappShareUrl(code, recipientName) {
-  const text = `✨ Un ciel de messages scellés pour ${recipientName} !\n\nAccroche ton étoile secrète avant minuit le 24 décembre avec le code ${code} :\n${skyShareUrl(code)}\n\nTout s'ouvrira ensemble à minuit. 🎄`
+function shareCopy(mode) {
+  if (mode === 'newyear') {
+    return { deadline: 'le Nouvel An', opening: 'Tout s’ouvrira le 1er janvier à minuit. 🎆' }
+  }
+  if (mode === 'advent') {
+    return { deadline: 'Noël', opening: 'Les étoiles s’ouvriront selon leur jour choisi. 🎄' }
+  }
+  return { deadline: 'Noël', opening: 'Tout s’ouvrira le 25 décembre à minuit. 🎄' }
+}
+
+export function whatsappShareUrl(code, recipientName, mode = 'midnight') {
+  const { deadline, opening } = shareCopy(mode)
+  const text = `✨ Un ciel de messages scellés pour ${recipientName} !\n\nAccroche ton étoile secrète avant ${deadline} avec le code ${code} :\n${skyShareUrl(code)}\n\n${opening}`
   return `https://wa.me/?text=${encodeURIComponent(text)}`
 }
 
@@ -24,7 +35,7 @@ export async function qrDataUrl(url) {
   })
 }
 
-export async function downloadStoryCard({ code, recipientName, unlockAt, timezone }) {
+export async function downloadStoryCard({ code, recipientName, unlockAt, timezone, mode = 'midnight' }) {
   const width = 1080
   const height = 1920
   const canvas = document.createElement('canvas')
@@ -63,8 +74,13 @@ export async function downloadStoryCard({ code, recipientName, unlockAt, timezon
 
   ctx.fillStyle = 'rgba(248, 245, 233, 0.82)'
   ctx.font = '500 36px "DM Sans", sans-serif'
-  ctx.fillText('Écris ton étoile secrète avant minuit', width / 2, 720)
-  ctx.fillText('Tout s’ouvre ensemble le 24 décembre.', width / 2, 780)
+  const eventCopy = mode === 'newyear'
+    ? ['Écris ton étoile secrète avant le Nouvel An', 'Tout s’ouvre le 1er janvier.']
+    : mode === 'advent'
+      ? ['Écris ton étoile secrète avant Noël', 'Chaque étoile s’ouvre le jour choisi.']
+      : ['Écris ton étoile secrète avant Noël', 'Tout s’ouvre le 25 décembre.']
+  ctx.fillText(eventCopy[0], width / 2, 720)
+  ctx.fillText(eventCopy[1], width / 2, 780)
 
   // Code mis en avant
   ctx.fillStyle = 'rgba(241, 200, 91, 0.12)'
@@ -95,7 +111,7 @@ export async function downloadStoryCard({ code, recipientName, unlockAt, timezon
 
   ctx.fillStyle = 'rgba(248, 245, 233, 0.7)'
   ctx.font = '500 28px "DM Sans", sans-serif'
-  ctx.fillText(unlockAt ? `Ouverture : ${formatUnlock(unlockAt, timezone)}` : 'Ouverture à minuit le 24 décembre', width / 2, 1660)
+  ctx.fillText(unlockAt ? `Ouverture : ${formatUnlock(unlockAt, timezone)}` : 'Ouverture à la date indiquée', width / 2, 1660)
   ctx.fillText('Ou scanne le QR code pour accrocher ton étoile', width / 2, 1720)
 
   downloadUrl(canvas.toDataURL('image/png'), `ciel-${code}.png`)

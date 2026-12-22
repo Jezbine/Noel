@@ -1,20 +1,22 @@
-# Noël scellé — une boîte à messages de Noël, « version soignée »
+# Noël & Nouvel An — une boîte à messages scellés
 
-> **Grand public, zéro compte, un seul lien.** Tes proches t'écrivent en secret ; tout s'ouvre à minuit le 24 — ou une surprise par jour du 1er au 24. Même esprit que [Minuit](https://minuit-midnight.vercel.app/?ref=app&lang=fr), mais mieux partagé, mieux verrouillé et plus agréable à utiliser.
+> **Grand public, zéro compte, un seul lien.** Tes proches t'écrivent en secret ; les messages s'ouvrent à Noël, une étoile par jour en Avent, ou le 1er janvier pour le Nouvel An.
 
 ## État implémenté
 
-- **Application « ciel / étoiles »** en React 19 + Vite 8 + Supabase : créer un ciel (rituel `midnight` ou `advent`, style, fuseau), partager un code à 8 caractères ou un lien, accrocher des étoiles (texte 240 car., photo, vocal 20 s, lien chanson), révélation progressive calculée côté serveur, kit de partage (lien, WhatsApp, carte Story 9:16, QR, rappel `.ics`), espace organisateur avec suppression totale.
+- **Application « ciel / étoiles »** en React 19 + Vite 8 + Supabase : créer un ciel pour Noël (`midnight` ou `advent`) ou le Nouvel An (`newyear`), partager un code à 8 caractères ou un lien, accrocher des étoiles (texte 240 car., photo, vocal 20 s, lien chanson), révélation calculée côté serveur, kit de partage (lien, WhatsApp, carte Story 9:16, QR, rappel `.ics`), espace organisateur avec suppression totale.
+- **Nouvel An** : ouverture le 1er janvier à 00:00 dans le fuseau choisi ; playlist dédiée avec *Auld Lang Syne*.
 - **« Commencer tard »** : si la date/creneau est déjà passé, l'étoile s'ouvre immédiatement (`unlock_at = now()`), sans frustration pour les retardataires.
-- **Migrations appliquées** sur le projet Supabase `Noel` (`sqwwmespnamxlvlxazrq`) : `0001_sky.sql`, `0002_hardening.sql`, `0003_persistent_ratelimit.sql`. L'ancien MVP `wishes` reste présent en base mais n'est plus utilisé par l'interface.
+- **Migrations 0001–0004 appliquées** sur le projet Supabase `Noel` (`sqwwmespnamxlvlxazrq`), dont [`0004_newyear_retention.sql`](supabase/migrations/0004_newyear_retention.sql) (Nouvel An, conservation jusqu'au 31 janvier dans le fuseau du ciel, purge quotidienne `pg_cron` à 03:00 UTC).
 - **PWA installable** (manifeste + service worker qui ne met en cache que les fichiers statiques, jamais les appels Supabase ni les messages).
+- **Dépôt sans fichier `.json` superflu** : `.npmrc` (`package-lock=false`), règles Oxlint passées en ligne de commande, en-têtes de sécurité dans `index.html` et `public/_headers`. Seul `package.json` subsiste, indispensable à npm/Vite.
 - **`.env` local configuré** (ignoré par Git) avec l’URL du projet et la clé **publishable**. Aucun secret serveur ni jeton d’administration dans le dépôt ni dans le bundle.
 
 ## Configuration Supabase
 
 Le jeton d'administration (`sbp_…`) ne doit **jamais** être utilisé dans l'application ni commité. Révoque-le dans **Supabase → Account → Access Tokens** après usage ; il n'est pas nécessaire au fonctionnement du site.
 
-1. Exécuter dans l'ordre [`0001_sky.sql`](supabase/migrations/0001_sky.sql), [`0002_hardening.sql`](supabase/migrations/0002_hardening.sql) et [`0003_persistent_ratelimit.sql`](supabase/migrations/0003_persistent_ratelimit.sql) dans **SQL Editor** (ou via la Management API, une instruction par requête si l'API tronque les gros blocs).
+1. Sur une nouvelle base, exécuter dans l'ordre [`0001_sky.sql`](supabase/migrations/0001_sky.sql), [`0002_hardening.sql`](supabase/migrations/0002_hardening.sql), [`0003_persistent_ratelimit.sql`](supabase/migrations/0003_persistent_ratelimit.sql) et [`0004_newyear_retention.sql`](supabase/migrations/0004_newyear_retention.sql). Toutes sont déjà appliquées sur le projet `Noel`.
 2. Récupérer **Project URL** + **Publishable key** dans **Settings → API Keys** (jamais `sb_secret_…`, jamais `service_role`).
 3. Renseigner `.env` à la racine :
 
@@ -35,9 +37,9 @@ Le jeton d'administration (`sbp_…`) ne doit **jamais** être utilisé dans l'a
 | Fichier malveillant déguisé en image/audio | Validation côté serveur du type MIME **et** des octets de signature (JPEG/PNG/WebP/GIF, WebM/Ogg/MP4/MP3), taille ≤ 2,7 Mo base64 décodée, liens chanson `https://` uniquement. |
 | Vol de la clé organisateur | Token aléatoire 256 bits généré par `crypto.getRandomValues`, stocké uniquement en **SHA-256** côté base ; transmis dans le fragment `#k=` (jamais envoyé au serveur) et en `sessionStorage` de l'onglet, jamais dans `localStorage` ni dans les liens d'invitation. |
 | Prises de case simultanées / abus | `insert ... on conflict (sky_id, slot) do nothing` atomique ; limitations de débit par `client_id` hashé **et par IP** (`x-forwarded-for` salé en SHA-256, aucune IP brute stockée), plafond global de tentatives par ciel, 100 étoiles/ciel et 12 étoiles/client/ciel. Les compteurs sont incrémentés **avant** la validation dans une transaction distincte : même les tentatives invalides ou refusées consomment le quota. |
-| Fuite de vie privée | Auteur anonyme remplacé par « Anonyme » côté serveur (aucun prénom conservé), `noindex`/`no-referrer`, en-têtes CSP / Referrer-Policy / Permissions-Policy (`index.html`, `vercel.json`), zéro cookie ni traceur, suppression définitive par le propriétaire. |
+| Fuite de vie privée | Auteur anonyme remplacé par « Anonyme » côté serveur (aucun prénom conservé), `noindex`/`no-referrer`, en-têtes CSP / Referrer-Policy / Permissions-Policy (`index.html`, `public/_headers`), zéro cookie ni traceur, suppression définitive par le propriétaire. |
 | Révélation côté client | L'interface utilise le booléen `revealed` et `revealed_count` calculés par Postgres, pas l'horloge du téléphone ; « commencer tard » affiche « déjà ouverte » sans décalage. |
-| Purge des vieux ciels | `purge_expired_skies()` réservée au rôle service, **plus** un nettoyage opportuniste borné (5 ciels expirés + compteurs > 1 jour) à la création d'un ciel : pas besoin de `pg_cron` pour éviter l'accumulation. |
+| Purge des vieux ciels | Conservation jusqu'au 31 janvier dans le fuseau du ciel ; `purge_expired_skies()` nettoie ensuite les ciels et compteurs expirés. `pg_cron` est activé sur le projet et exécute la purge chaque jour à 03:00 UTC (`cron.job` : `purge-expired-skies`), avec un nettoyage opportuniste borné en complément. |
 
 ### Écart volontaire au cahier des charges initial
 
@@ -45,4 +47,4 @@ Le design initial prévoyait un bucket Storage privé avec URL signée et des Ed
 
 ### Pistes pour une version ultérieure
 
-Capsule du 31 décembre, export souvenir (PDF / vidéo 9:16) avant purge, rappels programmés, internationalisation.
+Export souvenir (PDF / vidéo 9:16) avant purge, rappels programmés, internationalisation.

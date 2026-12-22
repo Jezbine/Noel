@@ -33,6 +33,7 @@ export default function ShareKit({ sky, ownerToken = '' }) {
         recipientName: sky.recipient_name,
         unlockAt: sky.unlock_at,
         timezone: sky.timezone,
+        mode: sky.mode,
       })
     } finally {
       setBusy('')
@@ -58,7 +59,7 @@ export default function ShareKit({ sky, ownerToken = '' }) {
           {copied === 'link' ? <Check size={16} /> : <Copy size={16} />}
           {copied === 'link' ? 'Lien copié' : 'Copier le lien'}
         </button>
-        <a className="secondary small" href={whatsappShareUrl(sky.code, sky.recipient_name)} target="_blank" rel="noopener noreferrer">
+        <a className="secondary small" href={whatsappShareUrl(sky.code, sky.recipient_name, sky.mode)} target="_blank" rel="noopener noreferrer">
           <MessageCircle size={16} /> WhatsApp
         </a>
         <button type="button" className="secondary small" onClick={story} disabled={busy === 'story'}>

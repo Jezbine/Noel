@@ -9,10 +9,12 @@ import {
   listMySkies, makeCode, makeOwnerToken, readFragmentToken, rememberOwnerToken,
   removeMySky, saveMySky,
 } from './lib/security'
-import { formatUnlock, localTimezone } from './lib/time'
+import {
+  formatUnlock, localTimezone, nextChristmasUnlock, nextNewYearUnlock,
+} from './lib/time'
 import { useMusic } from './lib/music'
 import { skyShareUrl } from './lib/share'
-import Countdown from './components/Countdown'
+import Countdown, { NextCelebrationCountdown } from './components/Countdown'
 import Decorations from './components/Decorations'
 import ShareKit from './components/ShareKit'
 import SkyBoard from './components/SkyBoard'
@@ -28,6 +30,10 @@ const RITUALS = {
     label: 'Une étoile par jour',
     description: 'Une case du 1er au 24 décembre, choisie par chaque proche.',
   },
+  newyear: {
+    label: 'Minuit du 31 décembre',
+    description: 'Toutes les étoiles s’ouvrent le 1er janvier à 00:00.',
+  },
 }
 
 const THEMES = [
@@ -35,12 +41,6 @@ const THEMES = [
   ['gold', 'Doré'],
   ['rose', 'Rose'],
 ]
-
-function nextChristmas(now = Date.now()) {
-  const year = new Date(now).getFullYear()
-  const target = new Date(`${year}-12-25T00:00:00`).getTime()
-  return target > now ? new Date(target).toISOString() : new Date(`${year + 1}-12-25T00:00:00`).toISOString()
-}
 
 function App() {
   const params = useMemo(() => new URLSearchParams(window.location.search), [])
@@ -65,7 +65,9 @@ function App() {
   const [ownerError, setOwnerError] = useState('')
   const [copiedJoin, setCopiedJoin] = useState(false)
 
-  const { musicOn, currentTrack, toggle } = useMusic('christmas')
+  const musicMode = (view === 'sky' || view === 'created') && sky ? sky.mode : mode
+  const musicOccasion = musicMode === 'newyear' ? 'newyear' : 'christmas'
+  const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
 
   const navigate = useCallback((url, nextView) => {
     window.history.pushState({}, '', url)
@@ -228,7 +230,7 @@ function App() {
       <Decorations litCount={revealedCount} />
       <header className="topbar">
         <button className="brand" type="button" onClick={() => navigate('/', 'home')}>
-          <MoonStar size={19} /> Noël scellé
+          <MoonStar size={19} /> Noël & Nouvel An
         </button>
         <div className="topbar-actions">
           <button className="sound-button" type="button" onClick={toggle} title={musicOn ? currentTrack : 'Activer la musique'}>
@@ -246,10 +248,10 @@ function App() {
           <span className="eyebrow">Guide & confidentialité</span>
           <h1>Un ciel de mots, sans compte et sans spoiler</h1>
           <ol className="guide-steps">
-            <li><strong>Crée ton ciel</strong> : choisis le prénom du destinataire, le rituel (minuit du 24 ou une étoile par jour) et le style.</li>
+            <li><strong>Crée ton ciel</strong> : choisis le prénom, la fête (Noël ou Nouvel An), le rituel et le style.</li>
             <li><strong>Partage le code ou le lien</strong> : WhatsApp, carte Story 9:16, QR code, rappel agenda. Aucun compte à créer.</li>
             <li><strong>Chacun accroche son étoile</strong> : 240 caractères, photo, vocal de 20 s ou lien de chanson. En mode avent, la case est réservée atomiquement.</li>
-            <li><strong>Tout s’ouvre à l’heure dite</strong> : le serveur Supabase calcule l’heure d’ouverture dans le fuseau du destinataire. Changer l’heure du téléphone ne sert à rien.</li>
+            <li><strong>Tout s’ouvre à l’heure dite</strong> : le serveur Supabase calcule l’ouverture dans le fuseau choisi. Changer l’heure du téléphone ne sert à rien.</li>
             <li><strong>Récupération privée</strong> : ta clé propriétaire reste dans le fragment <code>#k=</code> de ton lien privé, jamais envoyée aux serveurs ni stockée en clair.</li>
           </ol>
           <div className="security-box">
@@ -273,12 +275,11 @@ function App() {
           {view === 'home' ? (
             <>
               <div className="hero-section">
-                <span className="eyebrow">Noël · boîte à messages scellés</span>
+                <span className="eyebrow">Noël & Nouvel An · boîte à messages scellés</span>
                 <h1>Un ciel de mots.<br /><em>Une seule ouverture.</em></h1>
-                <p>Tes proches t’écrivent en secret. Tout s’allume à minuit le 24 — ou une étoile par jour du 1er au 24. Sans compte, sans spoiler.</p>
+                <p>Tes proches t’écrivent en secret. Les messages s’ouvrent à Noël ou au Nouvel An, sans compte et sans spoiler.</p>
                 <div className="main-countdown">
-                  <span>Noël arrive dans</span>
-                  <Countdown target={nextChristmas()} />
+                  <NextCelebrationCountdown />
                 </div>
                 <button className="primary" type="button" onClick={() => setView('create')}>
                   <Gift size={19} /> Créer mon ciel
@@ -336,7 +337,7 @@ function App() {
                 </label>
 
                 <div className="field-group">
-                  <span>Le rituel</span>
+                  <span>La fête ou le rituel</span>
                   <div className="occasion-tabs">
                     {Object.entries(RITUALS).map(([key, ritual]) => (
                       <button type="button" key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)}>
@@ -371,7 +372,7 @@ function App() {
                 <h2>Une étoile brille pour toi</h2>
                 <p>Pour <strong>{recipientName || 'Quelqu’un de spécial'}</strong></p>
                 <blockquote>Que cette fête apporte à ton cœur toute la lumière et les beaux moments que tu mérites.</blockquote>
-                <Countdown target={nextChristmas()} />
+                <Countdown target={mode === 'newyear' ? nextNewYearUnlock() : nextChristmasUnlock()} />
               </aside>
             </section>
           )}
@@ -391,7 +392,13 @@ function App() {
           ) : (
             <>
               <div className="sky-hero">
-                <span className="eyebrow">Ciel scellé · {sky.mode === 'advent' ? '1 étoile par jour' : 'minuit du 24'}</span>
+                <span className="eyebrow">
+                  Ciel scellé · {sky.mode === 'advent'
+                    ? 'Avent · 1 étoile par jour'
+                    : sky.mode === 'newyear'
+                      ? 'Nouvel An · minuit du 31 décembre'
+                      : 'Noël · minuit du 24'}
+                </span>
                 <h1>{sky.recipient_name}</h1>
                 <div className="sky-progress">
                   <LockKeyhole size={18} />
@@ -450,7 +457,7 @@ function App() {
       )}
 
       <footer className="footer">
-        <span>Noël scellé · sans compte · sans publicité</span>
+        <span>Noël & Nouvel An · sans compte · sans publicité</span>
         <button type="button" onClick={() => navigate('/?vue=how', 'how')}>Sécurité & confidentialité</button>
       </footer>
     </main>

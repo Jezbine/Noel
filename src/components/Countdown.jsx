@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { countdownParts } from '../lib/time'
+import { countdownParts, nextCelebration } from '../lib/time'
 
 export default function Countdown({ target }) {
   const [now, setNow] = useState(() => Date.now())
@@ -20,5 +20,23 @@ export default function Countdown({ target }) {
         </div>
       ))}
     </div>
+  )
+}
+
+export function NextCelebrationCountdown() {
+  const [now, setNow] = useState(() => Date.now())
+  const celebration = nextCelebration(now)
+
+  useEffect(() => {
+    const delay = Math.max(new Date(celebration.target).getTime() - Date.now() + 1000, 1000)
+    const timer = window.setTimeout(() => setNow(Date.now()), delay)
+    return () => window.clearTimeout(timer)
+  }, [celebration.target])
+
+  return (
+    <>
+      <span>{celebration.label} arrive dans</span>
+      <Countdown target={celebration.target} />
+    </>
   )
 }
