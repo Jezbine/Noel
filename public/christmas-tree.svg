@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 420">
+  <defs>
+    <linearGradient id="pine" x2="1" y2="1">
+      <stop stop-color="#4f9171"/>
+      <stop offset="1" stop-color="#173c32"/>
+    </linearGradient>
+  </defs>
+  <rect x="142" y="365" width="36" height="55" rx="5" fill="#70482d"/>
+  <path d="M160 25 55 205h210L160 25Z" fill="url(#pine)"/>
+  <path d="M160 105 38 300h244L160 105Z" fill="url(#pine)"/>
+  <path d="M160 200 24 370h272L160 200Z" fill="url(#pine)"/>
+  <path d="m160 25 14 40-14 18-14-18 14-40Z" fill="#f0cf73"/>
+  <g fill="#eacb75">
+    <circle cx="118" cy="145" r="7"/><circle cx="198" cy="155" r="7"/>
+    <circle cx="92" cy="265" r="8"/><circle cx="225" cy="253" r="8"/>
+    <circle cx="160" cy="330" r="9"/><circle cx="128" cy="334" r="6"/>
+  </g>
+  <g fill="#b9373f">
+    <circle cx="160" cy="118" r="8"/><circle cx="205" cy="220" r="8"/>
+    <circle cx="115" cy="220" r="8"/><circle cx="256" cy="326" r="8"/>
+  </g>
+</svg>

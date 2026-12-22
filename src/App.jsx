@@ -1,0 +1,460 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ArrowLeft, Gift, HelpCircle, LockKeyhole, MoonStar, Music, ShieldCheck,
+  Trash2, VolumeX,
+} from 'lucide-react'
+import { createSky, deleteSky, getSky, getStars, recoverSky } from './lib/api'
+import {
+  buildUrl, forgetOwnerToken, getRememberedOwnerToken, isValidCode,
+  listMySkies, makeCode, makeOwnerToken, readFragmentToken, rememberOwnerToken,
+  removeMySky, saveMySky,
+} from './lib/security'
+import { formatUnlock, localTimezone } from './lib/time'
+import { useMusic } from './lib/music'
+import { skyShareUrl } from './lib/share'
+import Countdown from './components/Countdown'
+import Decorations from './components/Decorations'
+import ShareKit from './components/ShareKit'
+import SkyBoard from './components/SkyBoard'
+import StarComposer from './components/StarComposer'
+import './App.css'
+
+const RITUALS = {
+  midnight: {
+    label: 'Minuit du 24',
+    description: 'Toutes les étoiles s’ouvrent ensemble le 25 décembre à 00:00.',
+  },
+  advent: {
+    label: 'Une étoile par jour',
+    description: 'Une case du 1er au 24 décembre, choisie par chaque proche.',
+  },
+}
+
+const THEMES = [
+  ['midnight', 'Minuit'],
+  ['gold', 'Doré'],
+  ['rose', 'Rose'],
+]
+
+function nextChristmas(now = Date.now()) {
+  const year = new Date(now).getFullYear()
+  const target = new Date(`${year}-12-25T00:00:00`).getTime()
+  return target > now ? new Date(target).toISOString() : new Date(`${year + 1}-12-25T00:00:00`).toISOString()
+}
+
+function App() {
+  const params = useMemo(() => new URLSearchParams(window.location.search), [])
+  const initialCode = (params.get('code') || '').trim().toUpperCase()
+  const code = isValidCode(initialCode) ? initialCode : ''
+  const [view, setView] = useState(code ? 'sky' : params.get('vue') === 'how' ? 'how' : 'home')
+
+  const [recipientName, setRecipientName] = useState('')
+  const [mode, setMode] = useState('midnight')
+  const [theme, setTheme] = useState('midnight')
+  const [timezone] = useState(localTimezone)
+  const [joinCode, setJoinCode] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [formError, setFormError] = useState('')
+
+  const [sky, setSky] = useState(null)
+  const [stars, setStars] = useState([])
+  const [loadingSky, setLoadingSky] = useState(Boolean(code))
+  const [skyError, setSkyError] = useState('')
+  const [ownerToken, setOwnerToken] = useState(() => readFragmentToken() || (code ? getRememberedOwnerToken(code) : ''))
+  const [recoverInput, setRecoverInput] = useState('')
+  const [ownerError, setOwnerError] = useState('')
+  const [copiedJoin, setCopiedJoin] = useState(false)
+
+  const { musicOn, currentTrack, toggle } = useMusic('christmas')
+
+  const navigate = useCallback((url, nextView) => {
+    window.history.pushState({}, '', url)
+    setView(nextView)
+    setFormError('')
+    setSkyError('')
+    setOwnerError('')
+  }, [])
+
+  useEffect(() => {
+    function onPopState() {
+      const current = new URLSearchParams(window.location.search)
+      const nextCode = (current.get('code') || '').trim().toUpperCase()
+      setView(isValidCode(nextCode) ? 'sky' : current.get('vue') === 'how' ? 'how' : 'home')
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const loadSky = useCallback(async (targetCode, { silent = false } = {}) => {
+    if (!isValidCode(targetCode)) return
+    try {
+      const [meta, list] = await Promise.all([getSky(targetCode), getStars(targetCode)])
+      if (!meta) {
+        if (!silent) setSkyError('Ce ciel n’existe pas ou a été supprimé.')
+        return
+      }
+      setSky(meta)
+      setStars(list)
+      setSkyError('')
+    } catch (err) {
+      if (!silent) setSkyError(err.message)
+    } finally {
+      setLoadingSky(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (view !== 'sky' || !code) return
+    void (async () => { await loadSky(code) })()
+    const refresh = window.setInterval(() => loadSky(code, { silent: true }), 15000)
+    return () => window.clearInterval(refresh)
+  }, [view, code, loadSky])
+
+  // Rafraîchit automatiquement au moment où une étoile doit s'ouvrir.
+  const nextUnlock = stars
+    .filter((star) => !star.revealed)
+    .map((star) => new Date(star.unlock_at).getTime())
+    .sort((a, b) => a - b)[0]
+
+  useEffect(() => {
+    if (view !== 'sky' || !nextUnlock) return
+    const delay = Math.min(nextUnlock - Date.now() + 500, 60000)
+    const timer = window.setTimeout(() => loadSky(code, { silent: true }), Math.max(delay, 500))
+    return () => window.clearTimeout(timer)
+  }, [view, nextUnlock, code, loadSky])
+
+  async function handleCreate(event) {
+    event.preventDefault()
+    setFormError('')
+    if (!recipientName.trim()) {
+      setFormError('Entre le prénom de la personne à qui est destiné le ciel.')
+      return
+    }
+    setCreating(true)
+    const newCode = makeCode()
+    const token = makeOwnerToken()
+    try {
+      await createSky({
+        code: newCode,
+        ownerToken: token,
+        recipientName: recipientName.trim(),
+        mode,
+        theme,
+        timezone,
+      })
+      rememberOwnerToken(newCode, token)
+      saveMySky({ code: newCode, recipient_name: recipientName.trim(), mode, theme })
+      setOwnerToken(token)
+      const meta = await getSky(newCode)
+      setSky(meta)
+      setStars([])
+      setRecipientName('')
+      navigate(buildUrl({ code: newCode, token }), 'created')
+    } catch (err) {
+      setFormError(err.message)
+      rememberOwnerToken(newCode, '')
+      forgetOwnerToken(newCode)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  function handleJoin(event) {
+    event.preventDefault()
+    const cleaned = joinCode.trim().toUpperCase()
+    if (!isValidCode(cleaned)) {
+      setFormError('Le code comporte 8 caractères (lettres et chiffres, sans 0/O/1/I).')
+      return
+    }
+    setLoadingSky(true)
+    setSky(null)
+    navigate(buildUrl({ code: cleaned }), 'sky')
+  }
+
+  function openMySky(item) {
+    const token = getRememberedOwnerToken(item.code)
+    setOwnerToken(token)
+    setSky(null)
+    setLoadingSky(true)
+    navigate(buildUrl({ code: item.code, token }), 'sky')
+  }
+
+  async function handleRecover(event) {
+    event.preventDefault()
+    setOwnerError('')
+    const cleaned = recoverInput.trim()
+    try {
+      await recoverSky(code, cleaned)
+      rememberOwnerToken(code, cleaned)
+      setOwnerToken(cleaned)
+      setOwnerError('')
+    } catch (err) {
+      setOwnerError(err.message)
+    }
+  }
+
+  async function handleDelete() {
+    if (!ownerToken) return
+    if (!window.confirm('Supprimer définitivement ce ciel, toutes ses étoiles et leurs messages ? Cette action est irréversible.')) return
+    try {
+      await deleteSky(code, ownerToken)
+      forgetOwnerToken(code)
+      removeMySky(code)
+      setSky(null)
+      setStars([])
+      navigate('/', 'home')
+    } catch (err) {
+      setOwnerError(err.message)
+    }
+  }
+
+  async function copyContributorLink() {
+    try {
+      await navigator.clipboard.writeText(skyShareUrl(code))
+      setCopiedJoin(true)
+      window.setTimeout(() => setCopiedJoin(false), 1800)
+    } catch {
+      setCopiedJoin(false)
+    }
+  }
+
+  // Le booléen revealed de chaque étoile est calculé par Postgres dans la même
+  // requête que son contenu : cohérent immédiatement, jamais l'horloge du téléphone.
+  const revealedCount = stars.filter((star) => star.revealed).length
+  const mySkies = listMySkies()
+
+  return (
+    <main className={`app-shell theme-${sky?.theme || theme}`}>
+      <Decorations litCount={revealedCount} />
+      <header className="topbar">
+        <button className="brand" type="button" onClick={() => navigate('/', 'home')}>
+          <MoonStar size={19} /> Noël scellé
+        </button>
+        <div className="topbar-actions">
+          <button className="sound-button" type="button" onClick={toggle} title={musicOn ? currentTrack : 'Activer la musique'}>
+            {musicOn ? <Music size={18} /> : <VolumeX size={18} />}
+            <span>{musicOn ? currentTrack : 'Activer la musique'}</span>
+          </button>
+          <button className="guide-button" type="button" onClick={() => navigate('/?vue=how', 'how')}>
+            <HelpCircle size={18} /> Comment ça marche
+          </button>
+        </div>
+      </header>
+
+      {view === 'how' && (
+        <section className="panel guide-panel">
+          <span className="eyebrow">Guide & confidentialité</span>
+          <h1>Un ciel de mots, sans compte et sans spoiler</h1>
+          <ol className="guide-steps">
+            <li><strong>Crée ton ciel</strong> : choisis le prénom du destinataire, le rituel (minuit du 24 ou une étoile par jour) et le style.</li>
+            <li><strong>Partage le code ou le lien</strong> : WhatsApp, carte Story 9:16, QR code, rappel agenda. Aucun compte à créer.</li>
+            <li><strong>Chacun accroche son étoile</strong> : 240 caractères, photo, vocal de 20 s ou lien de chanson. En mode avent, la case est réservée atomiquement.</li>
+            <li><strong>Tout s’ouvre à l’heure dite</strong> : le serveur Supabase calcule l’heure d’ouverture dans le fuseau du destinataire. Changer l’heure du téléphone ne sert à rien.</li>
+            <li><strong>Récupération privée</strong> : ta clé propriétaire reste dans le fragment <code>#k=</code> de ton lien privé, jamais envoyée aux serveurs ni stockée en clair.</li>
+          </ol>
+          <div className="security-box">
+            <h2><ShieldCheck size={20} /> Ce qui protège tes messages</h2>
+            <ul>
+              <li>Séparation des métadonnées et du contenu en deux tables, avec RLS activée et aucun accès direct pour le navigateur.</li>
+              <li>Fonctions <code>SECURITY DEFINER</code> avec <code>search_path</code> vide et validation stricte des entrées (taille, mime, signature binaire, fuseau, code).</li>
+              <li>Le contenu n’est renvoyé par l’API qu’après <code>now() &gt;= unlock_at</code> côté Postgres.</li>
+              <li>Aucune clé secrète dans le front : seul le jeton <code>publishable</code> est exposé, par conception.</li>
+              <li>Clé propriétaire hachée (SHA-256) côté base ; suppression complète du ciel à la demande.</li>
+              <li>Limitation de débit et plafond d’étoiles par ciel et par appareil.</li>
+              <li>Pages privées <code>noindex</code>,aucun cookie publicitaire, aucun tiers de tracking.</li>
+            </ul>
+          </div>
+          <button className="secondary" type="button" onClick={() => navigate('/', 'home')}><ArrowLeft size={16} /> Retour</button>
+        </section>
+      )}
+
+      {(view === 'home' || view === 'create') && (
+        <section className="home-layout">
+          {view === 'home' ? (
+            <>
+              <div className="hero-section">
+                <span className="eyebrow">Noël · boîte à messages scellés</span>
+                <h1>Un ciel de mots.<br /><em>Une seule ouverture.</em></h1>
+                <p>Tes proches t’écrivent en secret. Tout s’allume à minuit le 24 — ou une étoile par jour du 1er au 24. Sans compte, sans spoiler.</p>
+                <div className="main-countdown">
+                  <span>Noël arrive dans</span>
+                  <Countdown target={nextChristmas()} />
+                </div>
+                <button className="primary" type="button" onClick={() => setView('create')}>
+                  <Gift size={19} /> Créer mon ciel
+                </button>
+              </div>
+
+              <aside className="side-column">
+                <form className="panel join-panel" onSubmit={handleJoin}>
+                  <span className="eyebrow">Rejoindre un ciel</span>
+                  <label>
+                    Code à 8 caractères
+                    <input
+                      value={joinCode}
+                      onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+                      placeholder="LUNA7K2P"
+                      maxLength={8}
+                      autoComplete="off"
+                      spellCheck="false"
+                    />
+                  </label>
+                  <button className="secondary" type="submit">Ouvrir le ciel</button>
+                  {formError && <p className="form-error" role="alert">{formError}</p>}
+                </form>
+
+                {mySkies.length > 0 && (
+                  <div className="panel my-skies">
+                    <span className="eyebrow">Mes ciels sur cet appareil</span>
+                    {mySkies.map((item) => (
+                      <button className="my-sky-row" type="button" key={item.code} onClick={() => openMySky(item)}>
+                        <span>{item.recipient_name}</span>
+                        <code>{item.code}</code>
+                      </button>
+                    ))}
+                    <p className="hint">Seules les métadonnées sont mémorisées ici ; la clé de récupération reste dans ton lien privé.</p>
+                  </div>
+                )}
+              </aside>
+            </>
+          ) : (
+            <section className="create-layout">
+              <button className="back-button" type="button" onClick={() => setView('home')}><ArrowLeft size={18} /> Retour</button>
+              <form className="form-panel" onSubmit={handleCreate}>
+                <span className="eyebrow">Créer un ciel</span>
+                <h1>Prépare une belle surprise</h1>
+
+                <label>
+                  Pour qui ?
+                  <input
+                    value={recipientName}
+                    onChange={(event) => setRecipientName(event.target.value)}
+                    placeholder="Prénom du destinataire"
+                    maxLength={40}
+                    required
+                  />
+                </label>
+
+                <div className="field-group">
+                  <span>Le rituel</span>
+                  <div className="occasion-tabs">
+                    {Object.entries(RITUALS).map(([key, ritual]) => (
+                      <button type="button" key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)}>
+                        <strong>{ritual.label}</strong>
+                        <small>{ritual.description}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <span>Style</span>
+                  <div className="theme-tabs">
+                    {THEMES.map(([value, label]) => (
+                      <button type="button" key={value} className={`theme-${value} ${theme === value ? 'active' : ''}`} onClick={() => setTheme(value)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="hint">Fuseau du destinataire détecté : <strong>{timezone}</strong>. L’heure d’ouverture est calculée côté serveur dans ce fuseau.</p>
+                {formError && <p className="form-error" role="alert">{formError}</p>}
+
+                <button className="primary" type="submit" disabled={creating}>
+                  <Gift size={19} /> {creating ? 'Création du ciel…' : 'Créer mon ciel'}
+                </button>
+              </form>
+
+              <aside className={`preview theme-${theme}`}>
+                <span className="eyebrow">Aperçu</span>
+                <h2>Une étoile brille pour toi</h2>
+                <p>Pour <strong>{recipientName || 'Quelqu’un de spécial'}</strong></p>
+                <blockquote>Que cette fête apporte à ton cœur toute la lumière et les beaux moments que tu mérites.</blockquote>
+                <Countdown target={nextChristmas()} />
+              </aside>
+            </section>
+          )}
+        </section>
+      )}
+
+      {(view === 'created' || view === 'sky') && (
+        <section className="sky-layout">
+          {loadingSky ? (
+            <div className="panel loading-panel">Chargement du ciel…</div>
+          ) : skyError || !sky ? (
+            <div className="panel loading-panel">
+              <h1>Ciel introuvable</h1>
+              <p>{skyError || 'Le code ne correspond à aucun ciel.'}</p>
+              <button className="primary" type="button" onClick={() => navigate('/', 'home')}>Créer mon ciel</button>
+            </div>
+          ) : (
+            <>
+              <div className="sky-hero">
+                <span className="eyebrow">Ciel scellé · {sky.mode === 'advent' ? '1 étoile par jour' : 'minuit du 24'}</span>
+                <h1>{sky.recipient_name}</h1>
+                <div className="sky-progress">
+                  <LockKeyhole size={18} />
+                  <span>
+                    {revealedCount === 0
+                      ? `${stars.length} étoile${stars.length > 1 ? 's' : ''} encore scellée${stars.length > 1 ? 's' : ''} · ouverture ${formatUnlock(sky.unlock_at, sky.timezone)}`
+                      : revealedCount >= stars.length
+                        ? `${revealedCount} étoile${revealedCount > 1 ? 's' : ''} déjà ouverte${revealedCount > 1 ? 's' : ''}`
+                        : `${revealedCount} étoile${revealedCount > 1 ? 's' : ''} ouverte${revealedCount > 1 ? 's' : ''} sur ${stars.length}`}
+                  </span>
+                </div>
+                {revealedCount < stars.length && <Countdown target={nextUnlock || sky.unlock_at} />}
+                <div className="sky-hero-actions">
+                  <button className="secondary small" type="button" onClick={copyContributorLink}>
+                    {copiedJoin ? 'Lien copié' : 'Copier le lien d’invitation'}
+                  </button>
+                  {view === 'created' && (
+                    <button className="secondary small" type="button" onClick={() => navigate(buildUrl({ code: sky.code, token: ownerToken }), 'sky')}>
+                      Voir mon ciel
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {view === 'created' && <ShareKit sky={sky} ownerToken={ownerToken} />}
+
+              <SkyBoard sky={sky} stars={stars} />
+
+              <div className="composer-wrap">
+                <StarComposer sky={sky} stars={stars} onSealed={() => loadSky(sky.code)} />
+              </div>
+
+              {ownerToken ? (
+                <div className="owner-box">
+                  <span className="eyebrow"><ShieldCheck size={15} /> Espace organisateur</span>
+                  <p>Tu détiens la clé privée de ce ciel dans cet onglet. Tu peux le supprimer à tout moment, ainsi que tous les messages.</p>
+                  <button className="secondary small danger" type="button" onClick={handleDelete}>
+                    <Trash2 size={16} /> Supprimer définitivement ce ciel
+                  </button>
+                </div>
+              ) : (
+                <form className="panel owner-recover" onSubmit={handleRecover}>
+                  <span className="eyebrow">Je suis l’organisateur</span>
+                  <p>Colle ta clé privée (celle qui suit <code>#k=</code> dans ton lien de récupération) pour administrer ou supprimer ce ciel.</p>
+                  <label>
+                    Clé privée
+                    <input value={recoverInput} onChange={(event) => setRecoverInput(event.target.value)} autoComplete="off" spellCheck="false" required />
+                  </label>
+                  {ownerError && <p className="form-error" role="alert">{ownerError}</p>}
+                  <button className="secondary small" type="submit">Vérifier ma clé</button>
+                </form>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      <footer className="footer">
+        <span>Noël scellé · sans compte · sans publicité</span>
+        <button type="button" onClick={() => navigate('/?vue=how', 'how')}>Sécurité & confidentialité</button>
+      </footer>
+    </main>
+  )
+}
+
+export default App

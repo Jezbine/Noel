@@ -1,0 +1,19 @@
+{
+  "name": "Noël scellé",
+  "short_name": "Noël scellé",
+  "description": "Un ciel de messages scellés pour Noël, sans compte et sans spoiler.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080d20",
+  "theme_color": "#080d20",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
