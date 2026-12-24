@@ -122,9 +122,16 @@ h1, h2 {
   margin: 12px auto 0;
 }
 
-.countdown-unit { padding: 8px 4px; border-top: 1px solid rgba(224, 197, 113, 0.34); text-align: center; }
+.countdown-unit {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border-top: 1px solid rgba(224, 197, 113, 0.34);
+  text-align: center;
+}
 .countdown-unit strong { color: #f5df9c; font-family: 'Cormorant Garamond', serif; font-size: 34px; line-height: 1; }
-.countdown-unit span { margin-top: 5px; color: #9da4be; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
+.countdown-unit span { color: #9da4be; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
 
 .primary,
 .secondary {

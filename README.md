@@ -35,6 +35,7 @@ Un « ciel » est un espace privé que vous créez en quelques secondes. Vous pa
 - **Médias intégrés** : photo (JPEG/PNG/WebP/GIF), vocal 20 s (WebM/Ogg/MP4), lien chanson — validation du type MIME *et* de la signature des octets côté serveur, ≤ 2,7 Mo par étoile.
 - **Kit de partage** : lien, WhatsApp, carte Story 9:16, QR code téléchargeable, rappel `.ics`.
 - **Espace organisateur** : token privé à 256 bits (stocké uniquement en SHA-256 côté base, transmis dans le fragment `#k=` du lien), supervision et suppression définitive.
+- **Musique d'ambiance** : playlist de Noël ou du Nouvel An lancée automatiquement dès l'ouverture (au premier geste si le navigateur bloque l'autoplay), désactivable à tout moment.
 - **Site web direct** : aucune installation, aucun compte ; les messages ne sont jamais mis en cache localement.
 - **Respect de la vie privée** : auteurs anonymisés (« Anonyme »), zéro cookie ni traceur, `noindex` / `no-referrer`, en-têtes CSP et Referrer-Policy.
 

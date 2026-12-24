@@ -5,13 +5,18 @@ import { downloadIcs, downloadStoryCard, ownerRecoveryUrl, qrDataUrl, skyShareUr
 export default function ShareKit({ sky, ownerToken = '' }) {
   const [copied, setCopied] = useState('')
   const [qr, setQr] = useState('')
+  const [qrError, setQrError] = useState('')
+  const [shareError, setShareError] = useState('')
   const [busy, setBusy] = useState('')
 
   useEffect(() => {
     let active = true
+    setQrError('')
     qrDataUrl(skyShareUrl(sky.code)).then((url) => {
       if (active) setQr(url)
-    }).catch(() => {})
+    }).catch((error) => {
+      if (active) setQrError(error.message || 'La création du QR code a échoué.')
+    })
     return () => { active = false }
   }, [sky.code])
 
@@ -27,14 +32,18 @@ export default function ShareKit({ sky, ownerToken = '' }) {
 
   async function story() {
     setBusy('story')
+    setShareError('')
     try {
-      await downloadStoryCard({
+      const downloaded = await downloadStoryCard({
         code: sky.code,
         recipientName: sky.recipient_name,
         unlockAt: sky.unlock_at,
         timezone: sky.timezone,
         mode: sky.mode,
       })
+      if (!downloaded) setShareError('La carte Story ne peut pas être créée sur cet appareil.')
+    } catch (error) {
+      setShareError(error.message || 'La création de la carte Story a échoué.')
     } finally {
       setBusy('')
     }
@@ -73,6 +82,10 @@ export default function ShareKit({ sky, ownerToken = '' }) {
           <CalendarPlus size={16} /> Rappel agenda
         </button>
       </div>
+
+      {(qrError || shareError) && (
+        <p className="form-error" role="alert">{qrError || shareError}</p>
+      )}
 
       {qr && (
         <div className="qr-box">

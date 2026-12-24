@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const MUSIC_TRACKS = {
   wishes: { title: 'We Wish You a Merry Christmas', src: '/audio/we-wish-you-a-merry-christmas.mp3' },
@@ -102,36 +102,94 @@ function createMusicPlayer(occasion, onTrackChange, onPlaybackError) {
 
 export function useMusic(occasion = 'christmas') {
   const playerRef = useRef(null)
+  const gestureRef = useRef([])
+  const disabledRef = useRef(false)
+  const generationRef = useRef(0)
   const [musicOn, setMusicOn] = useState(false)
   const [currentTrack, setCurrentTrack] = useState('')
 
-  function stop() {
+  const clearGestureListeners = useCallback(() => {
+    gestureRef.current.forEach(([type, handler]) => {
+      window.removeEventListener(type, handler, true)
+    })
+    gestureRef.current = []
+  }, [])
+
+  const stop = useCallback(() => {
     playerRef.current?.stop()
     playerRef.current = null
     setMusicOn(false)
     setCurrentTrack('')
-  }
+  }, [])
 
-  function toggle() {
-    if (musicOn) {
-      stop()
-      return
-    }
-    playerRef.current = createMusicPlayer(occasion, setCurrentTrack, (error) => {
+  const start = useCallback(({ announceError = false } = {}) => {
+    const generation = generationRef.current
+    const player = createMusicPlayer(occasion, setCurrentTrack, (error) => {
+      if (playerRef.current !== player) return
       playerRef.current = null
       setMusicOn(false)
       setCurrentTrack('')
-      window.alert(`Lecture audio interrompue : ${error.message}`)
+      if (announceError) window.alert(`Lecture audio interrompue : ${error.message}`)
     })
-    playerRef.current.start().then(() => setMusicOn(true)).catch((error) => {
-      playerRef.current?.stop()
+    playerRef.current = player
+    player.start().then(() => {
+      if (generation !== generationRef.current || playerRef.current !== player) {
+        player.stop()
+        return
+      }
+      clearGestureListeners()
+      setMusicOn(true)
+    }).catch((error) => {
+      if (generation !== generationRef.current || playerRef.current !== player) return
+      player.stop()
       playerRef.current = null
       setMusicOn(false)
-      window.alert(`Lecture audio impossible : ${error.message}`)
+      setCurrentTrack('')
+      if (announceError) window.alert(`Lecture audio impossible : ${error.message}`)
     })
-  }
+  }, [occasion, clearGestureListeners])
 
-  useEffect(() => () => playerRef.current?.stop(), [])
+  useEffect(() => {
+    generationRef.current += 1
+    stop()
+    clearGestureListeners()
+    if (disabledRef.current) return
+
+    // Tentative immédiate ; si le navigateur bloque l'autoplay, le premier
+    // geste de l'utilisateur lance la lecture sans passer par le bouton.
+    start()
+
+    const onFirstGesture = () => {
+      if (disabledRef.current || playerRef.current) return
+      clearGestureListeners()
+      start()
+    }
+    const events = ['pointerdown', 'keydown', 'touchstart']
+    gestureRef.current = events.map((type) => {
+      const handler = () => onFirstGesture()
+      window.addEventListener(type, handler, true)
+      return [type, handler]
+    })
+
+    return () => {
+      generationRef.current += 1
+      clearGestureListeners()
+      stop()
+    }
+  }, [occasion, start, stop, clearGestureListeners])
+
+  function toggle() {
+    if (musicOn) {
+      disabledRef.current = true
+      clearGestureListeners()
+      stop()
+      return
+    }
+    disabledRef.current = false
+    clearGestureListeners()
+    stop()
+    start({ announceError: true })
+  }
 
   return { musicOn, currentTrack, toggle, stop }
 }

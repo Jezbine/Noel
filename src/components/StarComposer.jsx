@@ -82,10 +82,14 @@ export default function StarComposer({ sky, stars, onSealed }) {
       setError('Choisis une image de moins de 2 Mo.')
       return
     }
-    const dataUrl = await readAsDataUrl(file)
-    setMediaData(stripDataUrl(dataUrl))
-    setMediaMime(file.type)
-    setMediaPreview(dataUrl)
+    try {
+      const dataUrl = await readAsDataUrl(file)
+      setMediaData(stripDataUrl(dataUrl))
+      setMediaMime(file.type)
+      setMediaPreview(dataUrl)
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   async function startRecording() {
@@ -146,9 +150,9 @@ export default function StarComposer({ sky, stars, onSealed }) {
 
   async function submit(event) {
     event.preventDefault()
-    setError('')
-    if (!authorName.trim()) {
-      setError('Entre ton prénom (ou choisis « Anonyme » avec un autre prénom fictif).')
+    let validationError = ''
+    if (!anonymous && !authorName.trim()) {
+      setError('Entre ton prénom ou coche « Rester anonyme ».')
       return
     }
     if (!body.trim()) {
@@ -159,16 +163,22 @@ export default function StarComposer({ sky, stars, onSealed }) {
       setError('Choisis une case libre du 1er au 24 décembre.')
       return
     }
-    if (kind === 'photo' && !mediaData) setError('Ajoute une photo.')
-    if (kind === 'audio' && !mediaData) setError('Enregistre un message vocal.')
-    if (kind === 'song' && !/^https:\/\/.{4,500}$/.test(songUrl.trim())) setError('Entre un lien https:// valide.')
-    if (error) return
+    if (kind === 'photo' && !mediaData) validationError = 'Ajoute une photo.'
+    if (kind === 'audio' && !mediaData) validationError = 'Enregistre un message vocal.'
+    if (kind === 'song' && !/^https:\/\/.{4,500}$/.test(songUrl.trim())) {
+      validationError = 'Entre un lien https:// valide.'
+    }
+    if (validationError) {
+      setError(validationError)
+      return
+    }
 
+    setError('')
     setSaving(true)
     try {
       await sealStar({
         code: sky.code,
-        authorName: authorName.trim(),
+        authorName: anonymous ? 'Anonyme' : authorName.trim(),
         anonymous,
         slot: isAdvent ? Number(slot) : null,
         body: body.trim(),
@@ -197,13 +207,14 @@ export default function StarComposer({ sky, stars, onSealed }) {
 
       <div className="composer-row">
         <label>
-          Ton prénom
+          Ton prénom{anonymous ? ' (facultatif)' : ''}
           <input
             value={authorName}
             onChange={(event) => setAuthorName(event.target.value)}
-            placeholder="Camille"
+            placeholder={anonymous ? 'Anonyme' : 'Camille'}
             maxLength={30}
-            required
+            required={!anonymous}
+            disabled={anonymous}
           />
         </label>
         <label className="checkbox">
@@ -247,7 +258,13 @@ export default function StarComposer({ sky, stars, onSealed }) {
             ['audio', 'Vocal 20 s'],
             ['song', 'Lien chanson'],
           ].map(([value, label]) => (
-            <button type="button" key={value} className={kind === value ? 'active' : ''} onClick={() => changeKind(value)}>
+            <button
+              type="button"
+              key={value}
+              className={kind === value ? 'active' : ''}
+              aria-pressed={kind === value}
+              onClick={() => changeKind(value)}
+            >
               {label}
             </button>
           ))}

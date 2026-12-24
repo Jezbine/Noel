@@ -1,4 +1,3 @@
-import QRCode from 'qrcode'
 import { buildUrl } from './security'
 import { formatUnlock } from './time'
 
@@ -27,6 +26,7 @@ export function whatsappShareUrl(code, recipientName, mode = 'midnight') {
 }
 
 export async function qrDataUrl(url) {
+  const { default: QRCode } = await import('qrcode')
   return QRCode.toDataURL(url, {
     width: 480,
     margin: 1,

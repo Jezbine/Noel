@@ -45,7 +45,7 @@ const THEMES = [
 function App() {
   const params = useMemo(() => new URLSearchParams(window.location.search), [])
   const initialCode = (params.get('code') || '').trim().toUpperCase()
-  const code = isValidCode(initialCode) ? initialCode : ''
+  const [code, setCode] = useState(isValidCode(initialCode) ? initialCode : '')
   const [view, setView] = useState(code ? 'sky' : params.get('vue') === 'how' ? 'how' : 'home')
 
   const [recipientName, setRecipientName] = useState('')
@@ -65,23 +65,33 @@ function App() {
   const [ownerError, setOwnerError] = useState('')
   const [copiedJoin, setCopiedJoin] = useState(false)
 
-  const musicMode = (view === 'sky' || view === 'created') && sky ? sky.mode : mode
-  const musicOccasion = musicMode === 'newyear' ? 'newyear' : 'christmas'
-  const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
-
   const navigate = useCallback((url, nextView) => {
-    window.history.pushState({}, '', url)
+    const destination = new URL(url, window.location.href)
+    window.history.pushState({}, '', destination)
+    const nextCode = (destination.searchParams.get('code') || '').trim().toUpperCase()
+    setCode(isValidCode(nextCode) ? nextCode : '')
+    setOwnerToken(readFragmentToken() || (isValidCode(nextCode) ? getRememberedOwnerToken(nextCode) : ''))
     setView(nextView)
     setFormError('')
     setSkyError('')
     setOwnerError('')
   }, [])
 
+  const musicMode = (view === 'sky' || view === 'created') && sky ? sky.mode : mode
+  const musicOccasion = musicMode === 'newyear' ? 'newyear' : 'christmas'
+  const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
+
   useEffect(() => {
     function onPopState() {
       const current = new URLSearchParams(window.location.search)
       const nextCode = (current.get('code') || '').trim().toUpperCase()
-      setView(isValidCode(nextCode) ? 'sky' : current.get('vue') === 'how' ? 'how' : 'home')
+      const validCode = isValidCode(nextCode) ? nextCode : ''
+      setCode(validCode)
+      setOwnerToken(readFragmentToken() || (validCode ? getRememberedOwnerToken(validCode) : ''))
+      setSky(null)
+      setStars([])
+      setLoadingSky(Boolean(validCode))
+      setView(validCode ? 'sky' : current.get('vue') === 'how' ? 'how' : 'home')
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -135,6 +145,7 @@ function App() {
     setCreating(true)
     const newCode = makeCode()
     const token = makeOwnerToken()
+    let skyCreated = false
     try {
       await createSky({
         code: newCode,
@@ -144,18 +155,21 @@ function App() {
         theme,
         timezone,
       })
+      skyCreated = true
       rememberOwnerToken(newCode, token)
       saveMySky({ code: newCode, recipient_name: recipientName.trim(), mode, theme })
       setOwnerToken(token)
       const meta = await getSky(newCode)
+      if (!meta) throw new Error('Le ciel a été créé, mais son chargement a échoué.')
       setSky(meta)
       setStars([])
       setRecipientName('')
       navigate(buildUrl({ code: newCode, token }), 'created')
     } catch (err) {
-      setFormError(err.message)
-      rememberOwnerToken(newCode, '')
-      forgetOwnerToken(newCode)
+      setFormError(skyCreated
+        ? `Le ciel a bien été créé, mais son chargement a échoué. Tu le retrouveras dans « Mes ciels sur cet appareil ». ${err.message}`
+        : err.message)
+      if (!skyCreated) forgetOwnerToken(newCode)
     } finally {
       setCreating(false)
     }
@@ -227,7 +241,7 @@ function App() {
 
   return (
     <main className={`app-shell theme-${sky?.theme || theme}`}>
-      <Decorations litCount={revealedCount} />
+      <Decorations occasion={musicOccasion} litCount={revealedCount} />
       <header className="topbar">
         <button className="brand" type="button" onClick={() => navigate('/', 'home')}>
           <MoonStar size={19} /> Noël & Nouvel An
@@ -263,7 +277,7 @@ function App() {
               <li>Aucune clé secrète dans le front : seul le jeton <code>publishable</code> est exposé, par conception.</li>
               <li>Clé propriétaire hachée (SHA-256) côté base ; suppression complète du ciel à la demande.</li>
               <li>Limitation de débit et plafond d’étoiles par ciel et par appareil.</li>
-              <li>Pages privées <code>noindex</code>,aucun cookie publicitaire, aucun tiers de tracking.</li>
+              <li>Pages privées <code>noindex</code>, aucun cookie publicitaire, aucun tiers de tracking.</li>
             </ul>
           </div>
           <button className="secondary" type="button" onClick={() => navigate('/', 'home')}><ArrowLeft size={16} /> Retour</button>
@@ -281,7 +295,7 @@ function App() {
                 <div className="main-countdown">
                   <NextCelebrationCountdown />
                 </div>
-                <button className="primary" type="button" onClick={() => setView('create')}>
+                <button className="primary" type="button" onClick={() => { setFormError(''); setView('create') }}>
                   <Gift size={19} /> Créer mon ciel
                 </button>
               </div>
@@ -320,7 +334,7 @@ function App() {
             </>
           ) : (
             <section className="create-layout">
-              <button className="back-button" type="button" onClick={() => setView('home')}><ArrowLeft size={18} /> Retour</button>
+              <button className="back-button" type="button" onClick={() => { setFormError(''); setView('home') }}><ArrowLeft size={18} /> Retour</button>
               <form className="form-panel" onSubmit={handleCreate}>
                 <span className="eyebrow">Créer un ciel</span>
                 <h1>Prépare une belle surprise</h1>
@@ -340,7 +354,13 @@ function App() {
                   <span>La fête ou le rituel</span>
                   <div className="occasion-tabs">
                     {Object.entries(RITUALS).map(([key, ritual]) => (
-                      <button type="button" key={key} className={mode === key ? 'active' : ''} onClick={() => setMode(key)}>
+                      <button
+                        type="button"
+                        key={key}
+                        className={mode === key ? 'active' : ''}
+                        aria-pressed={mode === key}
+                        onClick={() => setMode(key)}
+                      >
                         <strong>{ritual.label}</strong>
                         <small>{ritual.description}</small>
                       </button>
@@ -352,7 +372,13 @@ function App() {
                   <span>Style</span>
                   <div className="theme-tabs">
                     {THEMES.map(([value, label]) => (
-                      <button type="button" key={value} className={`theme-${value} ${theme === value ? 'active' : ''}`} onClick={() => setTheme(value)}>
+                      <button
+                        type="button"
+                        key={value}
+                        className={`theme-${value} ${theme === value ? 'active' : ''}`}
+                        aria-pressed={theme === value}
+                        onClick={() => setTheme(value)}
+                      >
                         {label}
                       </button>
                     ))}
