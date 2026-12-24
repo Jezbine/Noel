@@ -120,10 +120,29 @@ export function removeMySky(code) {
   }
 }
 
+const PATH_CODE = /^\/w\/([A-HJ-NP-Z2-9]{8})\/?$/i
+
+export function parseRoute(href = window.location.href) {
+  const url = new URL(href, window.location.origin)
+  const match = url.pathname.match(PATH_CODE)
+  const queryCode = (url.searchParams.get('code') || '').trim().toUpperCase()
+  const code = match ? match[1].toUpperCase() : isValidCode(queryCode) ? queryCode : ''
+  return {
+    code,
+    legacy: !match && Boolean(code),
+    view: code ? 'sky' : url.searchParams.get('vue') === 'how' ? 'how' : 'home',
+    occasion: url.searchParams.get('fete') === 'janvier' ? 'newyear' : 'christmas',
+  }
+}
+
 export function buildUrl({ code, token = '', view = '' }) {
-  const url = new URL(window.location.origin + window.location.pathname)
-  if (code) url.searchParams.set('code', code)
-  if (view) url.searchParams.set('vue', view)
+  const url = new URL(window.location.origin)
+  if (isValidCode(code)) {
+    url.pathname = `/w/${code}`
+  } else {
+    url.pathname = '/'
+    if (view) url.searchParams.set('vue', view)
+  }
   if (token) url.hash = `k=${token}`
   return url.toString()
 }

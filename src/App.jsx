@@ -6,7 +6,7 @@ import {
 import { createSky, deleteSky, getSky, getStars, recoverSky, sealStar } from './lib/api'
 import {
   buildUrl, forgetOwnerToken, getRememberedOwnerToken, isValidCode,
-  listMySkies, makeCode, makeOwnerToken, readFragmentToken, rememberOwnerToken,
+  listMySkies, makeCode, makeOwnerToken, parseRoute, readFragmentToken, rememberOwnerToken,
   removeMySky, saveMySky,
 } from './lib/security'
 import {
@@ -16,6 +16,7 @@ import { useMusic } from './lib/music'
 import { skyShareUrl, whatsappShareUrl, whatsappWishUrl } from './lib/share'
 import Countdown, { NextCelebrationCountdown } from './components/Countdown'
 import Decorations from './components/Decorations'
+import GiftPage from './components/GiftPage'
 import ShareKit from './components/ShareKit'
 import SkyBoard from './components/SkyBoard'
 import StarComposer from './components/StarComposer'
@@ -43,17 +44,16 @@ const THEMES = [
 ]
 
 function App() {
-  const params = useMemo(() => new URLSearchParams(window.location.search), [])
-  const initialCode = (params.get('code') || '').trim().toUpperCase()
-  const [code, setCode] = useState(isValidCode(initialCode) ? initialCode : '')
-  const [view, setView] = useState(code ? 'sky' : params.get('vue') === 'how' ? 'how' : 'home')
+  const initialRoute = useMemo(() => parseRoute(), [])
+  const [code, setCode] = useState(initialRoute.code)
+  const [view, setView] = useState(initialRoute.view)
 
   const [recipientName, setRecipientName] = useState('')
   const [mode, setMode] = useState('midnight')
   const [theme, setTheme] = useState('midnight')
   const [timezone] = useState(localTimezone)
   const [joinCode, setJoinCode] = useState('')
-  const [wishOccasion, setWishOccasion] = useState(params.get('fete') === 'janvier' ? 'newyear' : 'christmas')
+  const [wishOccasion, setWishOccasion] = useState(initialRoute.occasion)
   const [wishText, setWishText] = useState('')
   const [wishError, setWishError] = useState('')
   const [sealing, setSealing] = useState(false)
@@ -75,11 +75,11 @@ function App() {
 
   const navigate = useCallback((url, nextView) => {
     const destination = new URL(url, window.location.href)
+    const route = parseRoute(destination.href)
     window.history.pushState({}, '', destination)
-    const nextCode = (destination.searchParams.get('code') || '').trim().toUpperCase()
-    setCode(isValidCode(nextCode) ? nextCode : '')
-    setOwnerToken(readFragmentToken() || (isValidCode(nextCode) ? getRememberedOwnerToken(nextCode) : ''))
-    setView(nextView)
+    setCode(route.code)
+    setOwnerToken(readFragmentToken() || (route.code ? getRememberedOwnerToken(route.code) : ''))
+    setView(nextView || route.view)
     setWishPrompt('ask')
     setShowOwnerRecover(false)
     setFormError('')
@@ -95,22 +95,24 @@ function App() {
   const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
 
   useEffect(() => {
+    if (initialRoute.legacy) {
+      window.history.replaceState({}, '', buildUrl({ code: initialRoute.code, token: readFragmentToken() }))
+    }
     function onPopState() {
-      const current = new URLSearchParams(window.location.search)
-      const nextCode = (current.get('code') || '').trim().toUpperCase()
-      const validCode = isValidCode(nextCode) ? nextCode : ''
-      setCode(validCode)
-      setOwnerToken(readFragmentToken() || (validCode ? getRememberedOwnerToken(validCode) : ''))
+      const current = parseRoute()
+      const token = readFragmentToken() || (current.code ? getRememberedOwnerToken(current.code) : '')
+      setCode(current.code)
+      setOwnerToken(token)
       setSky(null)
       setStars([])
-      setLoadingSky(Boolean(validCode))
-      setView(validCode ? 'sky' : current.get('vue') === 'how' ? 'how' : 'home')
+      setLoadingSky(Boolean(current.code))
+      setView(current.view)
       setWishPrompt('ask')
       setShowOwnerRecover(false)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [])
+  }, [initialRoute])
 
   const loadSky = useCallback(async (targetCode, { silent = false } = {}) => {
     if (!isValidCode(targetCode)) return
@@ -611,6 +613,22 @@ function App() {
               <p>{skyError || 'Le code ne correspond à aucun ciel.'}</p>
               <button className="primary" type="button" onClick={() => navigate('/', 'home')}>Créer mon ciel</button>
             </div>
+          ) : view === 'sky' && !ownerToken ? (
+            <GiftPage
+              sky={sky}
+              stars={stars}
+              wishPrompt={wishPrompt}
+              setWishPrompt={setWishPrompt}
+              onSealed={() => loadSky(sky.code)}
+              copiedJoin={copiedJoin}
+              onCopyLink={copyContributorLink}
+              showOwnerRecover={showOwnerRecover}
+              setShowOwnerRecover={setShowOwnerRecover}
+              recoverInput={recoverInput}
+              setRecoverInput={setRecoverInput}
+              ownerError={ownerError}
+              onRecover={handleRecover}
+            />
           ) : (
             <>
               <div className="sky-hero">
