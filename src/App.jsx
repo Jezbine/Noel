@@ -348,28 +348,49 @@ function App() {
 
       {view === 'how' && (
         <section className="panel guide-panel">
-          <span className="eyebrow">Guide & confidentialité</span>
-          <h1>Un ciel de mots, sans compte et sans spoiler</h1>
+          <span className="eyebrow">Comment ça marche · aucune appli, aucune inscription</span>
+          <h1>Un vœu scellé.<br /><em>Un simple lien.</em></h1>
+          <p className="guide-intro">Écris ton message aujourd’hui. Il reste secret jusqu’à Noël ou au Nouvel An, puis s’ouvre tout seul au bon moment.</p>
+
           <ol className="guide-steps">
-            <li><strong>Crée ton ciel</strong> : choisis le prénom, la fête (Noël ou Nouvel An), le rituel et le style.</li>
-            <li><strong>Partage le code ou le lien</strong> : WhatsApp, carte Story 9:16, QR code, rappel agenda. Aucun compte à créer.</li>
-            <li><strong>Chacun accroche son étoile</strong> : 240 caractères, photo, vocal de 20 s ou lien de chanson. En mode avent, la case est réservée atomiquement.</li>
-            <li><strong>Tout s’ouvre à l’heure dite</strong> : le serveur Supabase calcule l’ouverture dans le fuseau choisi. Changer l’heure du téléphone ne sert à rien.</li>
-            <li><strong>Récupération privée</strong> : ta clé propriétaire reste dans le fragment <code>#k=</code> de ton lien privé, jamais envoyée aux serveurs ni stockée en clair.</li>
+            <li>
+              <span className="guide-num">1</span>
+              <div>
+                <strong>Choisis la fête</strong>
+                <p>Noël, ouverture le 25 décembre à minuit — ou Janvier, ouverture le 1er janvier à minuit.</p>
+              </div>
+            </li>
+            <li>
+              <span className="guide-num">2</span>
+              <div>
+                <strong>Écris ton vœu, il se scelle tout seul</strong>
+                <p>Jusqu’à 240 caractères. Dès que tu cliques « Sceller mon vœu », le message est rangé sous clé et un lien unique est créé.</p>
+              </div>
+            </li>
+            <li>
+              <span className="guide-num">3</span>
+              <div>
+                <strong>Envoie le lien</strong>
+                <p>Copie-le ou partage-le sur WhatsApp. La personne qui le reçoit voit le compte à rebours et ton vœu scellé : le texte apparaît quand le décompte atteint zéro. Elle peut ensuite sceller son propre vœu, si elle veut.</p>
+              </div>
+            </li>
           </ol>
+
+          <div className="guide-note">
+            <strong>Et pour plusieurs proches ?</strong>
+            <p>Le parcours « Créer un ciel partagé » permet à chacun d’accrocher une étoile dans le même ciel : un mot, une photo, un vocal de 20 s ou une chanson.</p>
+          </div>
+
           <div className="security-box">
-            <h2><ShieldCheck size={20} /> Ce qui protège tes messages</h2>
+            <h2><ShieldCheck size={20} /> Et la confidentialité ?</h2>
             <ul>
-              <li>Séparation des métadonnées et du contenu en deux tables, avec RLS activée et aucun accès direct pour le navigateur.</li>
-              <li>Fonctions <code>SECURITY DEFINER</code> avec <code>search_path</code> vide et validation stricte des entrées (taille, mime, signature binaire, fuseau, code).</li>
-              <li>Le contenu n’est renvoyé par l’API qu’après <code>now() &gt;= unlock_at</code> côté Postgres.</li>
-              <li>Aucune clé secrète dans le front : seul le jeton <code>publishable</code> est exposé, par conception.</li>
-              <li>Clé propriétaire hachée (SHA-256) côté base ; suppression complète du ciel à la demande.</li>
-              <li>Limitation de débit et plafond d’étoiles par ciel et par appareil.</li>
-              <li>Pages privées <code>noindex</code>, aucun cookie publicitaire, aucun tiers de tracking.</li>
+              <li>Le texte du vœu reste caché jusqu’à la date : changer l’heure de son téléphone ne sert à rien.</li>
+              <li>Aucun compte, aucune appli, aucune publicité ni cookie de suivi.</li>
+              <li>Les liens sont privés et ne sont pas indexés par les moteurs de recherche.</li>
             </ul>
           </div>
-          <button className="secondary" type="button" onClick={() => navigate('/', 'home')}><ArrowLeft size={16} /> Retour</button>
+
+          <button className="primary" type="button" onClick={() => navigate('/', 'home')}>Écrire mon vœu</button>
         </section>
       )}
 

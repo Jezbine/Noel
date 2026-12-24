@@ -1,108 +1,71 @@
-# Noël & Nouvel An — Boîte à messages scellés
+# Noël & Nouvel An
 
-> **Un lien, zéro compte, des messages qui s'ouvrent au bon moment.**  
-> Vos proches écrivent en secret ; les étoiles se révèlent à Noël, jour par jour en Avent, ou le 1er janvier à minuit.
+Une jolie boîte à vœux secrets, simple à utiliser et sans inscription.
 
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white) ![Netlify](https://img.shields.io/badge/Netlify-Deploy-00C7B7?logo=netlify&logoColor=white)
-
----
-
-## Le concept
-
-Un « ciel » est un espace privé que vous créez en quelques secondes. Vous partagez un code à 8 caractères ou un lien à vos proches : chacun accroche une étoile contenant un message, une photo, un vocal ou une chanson. Personne — pas même l'organisateur via l'API — ne peut lire le contenu avant l'heure prévue, calculée côté serveur.
-
-**Trois occasions, un même rituel :**
-
-| Mode | Ouverture | Ambiance |
-| :--- | :--- | :--- |
-| `midnight` | 24 décembre, minuit (fuseau choisi) | Ciel de Noël, playlist classique |
-| `advent` | Une étoile par jour en Avent | Calendrier de l'Avent progressif |
-| `newyear` | 1er janvier, minuit (fuseau choisi) | Playlist Nouvel An, *Auld Lang Syne* |
+Tu écris ton vœu aujourd'hui, il est scellé automatiquement et s'ouvre à Noël ou au Nouvel An. Le tout dans un simple lien à envoyer.
 
 ## Comment ça marche
 
-**Le parcours direct (par défaut) :**
+**Aucune appli à installer · aucune inscription · trois étapes**
 
-1. **Choisissez Noël ou Janvier** dès l'ouverture du site.
-2. **Écrivez votre vœu** (jusqu'à 240 caractères, anonyme, sans compte).
-3. **Cliquez « Sceller mon vœu »** : une étoile scellée est générée automatiquement, avec la date d'ouverture, le compte à rebours et un lien à **copier** ou à **envoyer sur WhatsApp**.
-4. **Le destinataire ouvre le lien** : il voit le compte à rebours et le vœu scellé (qui se révèle à l'heure prévue), puis une question discrète s'il souhaite lui aussi sceller un vœu — sans fenêtre pop-up ni interruption pendant l'écriture.
+1. **Choisis la fête** — Noël (ouverture le 25 décembre à minuit) ou Janvier (ouverture le 1er janvier à minuit).
+2. **Écris ton vœu** — jusqu'à 240 caractères. Dès que tu cliques « Sceller mon vœu », le message est rangé sous clé et un lien unique est créé.
+3. **Envoie le lien** — copie-le ou partage-le sur WhatsApp. La personne qui le reçoit voit le compte à rebours et ton vœu scellé : le texte apparaît quand le décompte atteint zéro. Elle peut ensuite sceller son propre vœu, si elle le souhaite.
 
-**Le parcours partagé (optionnel) :**
+> Le texte reste caché jusqu'à l'heure prévue : changer l'heure de son téléphone ne sert à rien.
 
-Pour recevoir les vœux de plusieurs proches dans un même ciel, utilisez « Créer un ciel partagé » : un code à 8 caractères et un lien d'invitation permettent à chacun d'ajouter une étoile (texte, photo, vocal ou chanson), avec un kit de partage complet et un espace organisateur.
+## Et pour plusieurs proches ?
 
-Dans les deux cas, les métadonnées sont visibles tout de suite mais le contenu reste scellé dans Postgres jusqu'à `unlock_at`, calculé côté serveur dans le fuseau du visiteur — jamais d'après l'horloge du téléphone. Les ciels sont conservés jusqu'au 31 janvier puis purgés automatiquement.
+Tu peux aussi créer un **ciel partagé** : un code court de 8 caractères et un lien permettent à chacun d'accrocher une étoile dans le même ciel.
 
-> **Commencer tard ?** Si le créneau est déjà passé, l'étoile s'ouvre immédiatement : personne n'est frustré.
+### Ajouter une étoile
 
-## Fonctionnalités
+N'importe quel proche peut rejoindre le ciel avec le code ou le lien. Il peut écrire un message, ajouter une photo, enregistrer un petit vocal ou proposer une chanson.
 
-- **Révélation anti-spoiler** : contenus stockés dans une table privée distincte, inaccessible en direct et masqués par Postgres + RLS avant déverrouillage.
-- **Médias intégrés** : photo (JPEG/PNG/WebP/GIF), vocal 20 s (WebM/Ogg/MP4), lien chanson — validation du type MIME *et* de la signature des octets côté serveur, ≤ 2,7 Mo par étoile.
-- **Kit de partage** : lien, WhatsApp, carte Story 9:16, QR code téléchargeable, rappel `.ics`.
-- **Espace organisateur** : token privé à 256 bits (stocké uniquement en SHA-256 côté base, transmis dans le fragment `#k=` du lien), supervision et suppression définitive.
-- **Musique d'ambiance** : playlist de Noël ou du Nouvel An lancée automatiquement dès l'ouverture (au premier geste si le navigateur bloque l'autoplay), désactivable à tout moment.
-- **Site web direct** : aucune installation, aucun compte ; les messages ne sont jamais mis en cache localement.
-- **Respect de la vie privée** : auteurs anonymisés (« Anonyme »), zéro cookie ni traceur, `noindex` / `no-referrer`, en-têtes CSP et Referrer-Policy.
+En calendrier de l'Avent, chacun choisit une case libre du 1er au 24 décembre. Chaque case correspond à une ouverture différente.
 
-## Stack
+L'auteur peut apparaître avec son prénom ou rester anonyme.
 
-- **Frontend** : React 19, Vite 8, CSS, `lucide-react`, `qrcode`
-- **Backend** : Supabase (Postgres, RLS, fonctions `SECURITY DEFINER`, `pg_cron`)
-- **Qualité** : Oxlint, build Vite, `.npmrc` sans `package-lock.json`
-- **Déploiement** : Netlify (`netlify.toml`, branche `noel`)
+### Découvrir les messages
 
-## Démarrage local
+À la date prévue :
 
-Prérequis : Node.js 22+, un projet Supabase avec les migrations `supabase/migrations/0001` à `0004` appliquées.
+- les étoiles ouvertes deviennent visibles ;
+- les textes sont affichés ;
+- les photos et les messages vocaux peuvent être consultés ;
+- les liens de chansons restent disponibles.
 
-```bash
-cp .env.example .env   # renseigner VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY
-npm install
-npm run dev
-```
+Si le ciel est créé après la date prévue, les étoiles concernées s'ouvrent immédiatement.
 
-Autres commandes :
+## Comment partager
 
-```bash
-npm run lint    # Oxlint
-npm run build   # build de production dans dist/
-npm run preview # aperçu du build
-```
+- Le lien du vœu scellé : **Copier** ou **Envoyer sur WhatsApp**.
+- Pour un ciel partagé : code à transmettre par message, lien direct, message WhatsApp prérempli, carte verticale prête pour une Story, QR code et rappel dans un agenda.
 
-### Déploiement Netlify
+La personne invitée n'a besoin ni de compte ni de mot de passe.
 
-Le dépôt inclut `netlify.toml` : commande `npm run build`, dossier `dist`, Node 22 et rewrite SPA.
+## Confidentialité
 
-1. Importer `Jezbine/Noel` dans Netlify avec la branche **`noel`** comme branche de production.
-2. Définir les variables d'environnement du site :
-   - `VITE_SUPABASE_URL` — URL du projet Supabase
-   - `VITE_SUPABASE_ANON_KEY` — clé **publishable** (`sb_publishable_…`)
-3. Déployer. Le sous-domaine `*.netlify.app` et HTTPS sont fournis gratuitement ; un domaine personnalisé peut être ajouté dans **Domain management**.
+- Aucun compte n'est demandé, aucune appli n'est à installer.
+- Aucun message n'est publié avant son heure d'ouverture.
+- Une participation peut rester anonyme.
+- Aucun cookie publicitaire ni outil de suivi publicitaire n'est utilisé.
+- Les liens sont privés et ne sont pas indexés par les moteurs de recherche.
 
-> ⚠️ N'utilisez **jamais** de clé `service_role` ni de jeton d'administration (`sb_secret_…` / `sbp_…`) dans l'application, le dépôt ou le bundle client. Révoquez tout jeton d'administration après usage dans *Supabase → Account → Access Tokens*.
+## Les cadeaux contenus dans le ciel
 
-## Sécurité en bref
+Dans un ciel partagé, chacun peut déposer :
 
-| Protection | Principe |
-| :--- | :--- |
-| Anti-spoiler | `stars` (métadonnées) et `star_contents` (contenu) séparées ; `get_stars` renvoie `null` avant `unlock_at` côté Postgres. |
-| Horloge fiable | `unlock_at` calculé par `make_timestamptz(..., timezone)` et comparé à `now()` côté serveur. |
-| Abus & concurrence | Insertion atomique `(sky_id, slot)`, limitations de débit par client hashé et par IP, quotas par ciel et par client. |
-| Fichiers malveillants | Validation MIME + signature d'octets, taille bornée, liens `https://` uniquement. |
-| Token organisateur | Aléatoire 256 bits, stocké en SHA-256, jamais envoyé au serveur ni écrit dans `localStorage`. |
+- un mot jusqu'à 240 caractères ;
+- une photo ;
+- un vocal de 20 secondes maximum ;
+- un lien vers une chanson disponible en HTTPS.
 
-## Structure du projet
+Les limites servent à conserver l'expérience simple, rapide et adaptée aux appareils mobiles.
 
-```text
-src/
-  components/    # SkyBoard, StarComposer, Countdown, ShareKit, Decorations
-  lib/           # api, security, music, share, time, supabase
-  App.jsx        # orchestration du ciel et des états
-public/          # audio, icônes SVG, en-têtes de sécurité (_headers)
-supabase/
-  migrations/    # schéma, durcissement, limitation de débit, rétention
-  schema.sql     # référence du schéma
-netlify.toml     # configuration de build et de déploiement
-```
+## Quand utiliser l'application ?
+
+- Pour envoyer un vœu secret à Noël
+- Pour commencer l'année avec un mot qui s'ouvre à minuit
+- Pour recevoir des pensées chaleureuses tout au long de l'Avent
+- Pour créer une surprise familiale, amicale ou collective
