@@ -524,6 +524,45 @@ code { color: #f1d58b; font-size: 0.95em; }
 }
 .text-button:hover { color: #e8c66b; }
 
+/* Porte d'entrée : un appui lance la musique avec l'affichage de la page */
+.entry-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(6, 10, 26, 0.82);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+}
+.entry-card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(460px, 100%);
+  padding: 44px 32px;
+  border: 1px solid rgba(237, 201, 112, 0.28);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(20, 28, 60, 0.96), rgba(8, 13, 32, 0.96));
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.entry-seal {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 1px solid rgba(237, 201, 112, 0.45);
+  border-radius: 50%;
+  color: #f5df9c;
+  background: radial-gradient(circle, rgba(237, 201, 112, 0.24), rgba(237, 201, 112, 0.03) 70%);
+  box-shadow: 0 0 48px rgba(237, 201, 112, 0.22);
+}
+.entry-card h1 { margin: 0; font-size: clamp(32px, 5vw, 44px); }
+.entry-card p { max-width: 340px; margin: 0; color: #c7cbe0; font-size: 15px; line-height: 1.7; }
+.entry-card small { color: #97a0bd; font-size: 12px; }
+
 /* Page du destinataire : une carte cadeau scellée, sans tableau de bord */
 .gift-layout {
   display: grid;

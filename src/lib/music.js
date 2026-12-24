@@ -102,11 +102,13 @@ function createMusicPlayer(occasion, onTrackChange, onPlaybackError) {
 
 // Un seul lecteur à la fois : toute nouvelle tentative coupe la précédente,
 // et un compteur de génération ignore les promesses d'une tentative périmée.
-export function useMusic(occasion = 'christmas') {
+export function useMusic(occasion = 'christmas', { auto = true } = {}) {
   const playerRef = useRef(null)
   const gestureRef = useRef([])
   const mutedRef = useRef(false)
   const generationRef = useRef(0)
+  const autoRef = useRef(auto)
+  autoRef.current = auto
   const [musicOn, setMusicOn] = useState(false)
   const [currentTrack, setCurrentTrack] = useState('')
 
@@ -156,8 +158,12 @@ export function useMusic(occasion = 'christmas') {
   }, [occasion, stopPlayer, clearGestureListeners])
 
   useEffect(() => {
+    if (!autoRef.current || mutedRef.current) {
+      stopPlayer()
+      clearGestureListeners()
+      return undefined
+    }
     start()
-    if (mutedRef.current) return undefined
 
     // Repli autoplay : le premier geste (hors bouton muet) lance la lecture.
     const onFirstGesture = (event) => {
@@ -186,7 +192,16 @@ export function useMusic(occasion = 'christmas') {
     start()
   }
 
-  return { musicOn, currentTrack, toggle, stop: () => {
+  // Appelé depuis le geste d'ouverture : démarre la lecture dans la tâche
+  // de l'événement utilisateur, ce que les navigateurs autorisent toujours.
+  function enable() {
+    clearGestureListeners()
+    mutedRef.current = false
+    autoRef.current = true
+    start()
+  }
+
+  return { musicOn, currentTrack, toggle, enable, stop: () => {
     clearGestureListeners()
     mutedRef.current = true
     stopPlayer()

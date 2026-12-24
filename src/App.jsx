@@ -16,6 +16,7 @@ import { useMusic } from './lib/music'
 import { skyShareUrl, whatsappShareUrl, whatsappWishUrl } from './lib/share'
 import Countdown, { NextCelebrationCountdown } from './components/Countdown'
 import Decorations from './components/Decorations'
+import EntryGate from './components/EntryGate'
 import GiftPage from './components/GiftPage'
 import ShareKit from './components/ShareKit'
 import SkyBoard from './components/SkyBoard'
@@ -61,6 +62,7 @@ function App() {
   const [copiedSeal, setCopiedSeal] = useState(false)
   const [wishPrompt, setWishPrompt] = useState('ask')
   const [showOwnerRecover, setShowOwnerRecover] = useState(false)
+  const [entered, setEntered] = useState(false)
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -92,7 +94,12 @@ function App() {
   else if (view === 'home') musicMode = wishOccasion === 'newyear' ? 'newyear' : 'christmas'
   else if ((view === 'sky' || view === 'created') && sky) musicMode = sky.mode
   const musicOccasion = musicMode === 'newyear' ? 'newyear' : 'christmas'
-  const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
+  const { musicOn, currentTrack, toggle, enable } = useMusic(musicOccasion, { auto: entered })
+  const handleEnter = useCallback(() => {
+    if (entered) return
+    setEntered(true)
+    enable()
+  }, [entered, enable])
 
   useEffect(() => {
     if (initialRoute.legacy) {
@@ -327,6 +334,7 @@ function App() {
   return (
     <main className={`app-shell theme-${sky?.theme || theme}`}>
       <Decorations occasion={musicOccasion} litCount={revealedCount} />
+      {!entered && <EntryGate onEnter={handleEnter} hasWish={Boolean(code)} />}
       <header className="topbar">
         <button className="brand" type="button" onClick={() => navigate('/', 'home')}>
           <MoonStar size={19} /> Noël & Nouvel An
