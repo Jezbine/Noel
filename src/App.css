@@ -405,13 +405,58 @@ code { color: #f1d58b; font-size: 0.95em; }
 }
 .footer button { border: 0; color: #e8c66b; background: transparent; }
 
+/* Vœu direct : choix Noël / Janvier puis scellement automatique */
+.wish-composer {
+  display: grid;
+  gap: 14px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 20px;
+  border: 1px solid rgba(240, 208, 129, 0.18);
+  border-radius: 18px;
+  background: rgba(8, 13, 32, 0.62);
+  text-align: left;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+}
+.wish-occasions button strong { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 15px; }
+.wish-field textarea { resize: vertical; min-height: 104px; font: inherit; }
+.wish-meta { color: #97a0bd; font-size: 12px; text-align: right; }
+.wish-submit { width: 100%; }
+
+.shared-sky-entry { display: grid; gap: 10px; }
+.shared-sky-entry p { margin: 0; color: #c7cbe0; font-size: 13px; line-height: 1.6; }
+.shared-sky-entry .secondary { width: 100%; }
+
+.sealed-layout { display: grid; place-items: center; width: min(680px, calc(100% - 40px)); margin: 6vh auto 60px; }
+.sealed-card { display: grid; justify-items: center; gap: 18px; padding: 36px 32px; text-align: center; }
+.sealed-card h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); }
+.sealed-card > p { max-width: 500px; margin: 0; color: #c7cbe0; font-size: 15px; line-height: 1.7; }
+.sealed-card > p strong { color: #f5df9c; }
+.sealed-star {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border: 1px solid rgba(237, 201, 112, 0.45);
+  border-radius: 50%;
+  color: #f5df9c;
+  background: radial-gradient(circle, rgba(237, 201, 112, 0.24), rgba(237, 201, 112, 0.03) 70%);
+  box-shadow: 0 0 48px rgba(237, 201, 112, 0.22);
+}
+.sealed-link { display: grid; gap: 10px; width: min(500px, 100%); }
+.sealed-link label { text-align: left; }
+.sealed-link .secondary { justify-self: center; }
+.sealed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
 @keyframes twinkle { 50% { opacity: 0.15; transform: scale(0.5); } }
 @keyframes pulse { 50% { transform: scale(1.12); opacity: 0.5; } }
 
 @media (max-width: 900px) {
-  .home-layout, .create-layout { grid-template-columns: 1fr; max-width: 560px; }
+  .home-layout, .create-layout, .sealed-layout { grid-template-columns: 1fr; max-width: 560px; }
   .side-column { padding-top: 0; }
   .hero-section { padding-top: 0; }
+  .wish-occasions { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 600px) {
@@ -420,8 +465,11 @@ code { color: #f1d58b; font-size: 0.95em; }
   .guide-button { padding: 0 10px; font-size: 0; }
   .sound-button { padding: 0 10px; }
   .sound-button span { display: none; }
-  .home-layout, .create-layout, .sky-layout { width: calc(100% - 28px); }
+  .home-layout, .create-layout, .sky-layout, .sealed-layout { width: calc(100% - 28px); }
   .hero-section h1 { font-size: 52px; }
+  .wish-composer { padding: 16px; }
+  .wish-occasions { grid-template-columns: 1fr; }
+  .sealed-card { padding: 26px 18px; }
   .form-panel, .composer, .sky-hero, .share-kit { padding: 22px 18px; }
   .preview { min-height: 420px; padding: 28px 18px; }
   .composer-row { grid-template-columns: 1fr; }

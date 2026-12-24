@@ -21,11 +21,17 @@ Un « ciel » est un espace privé que vous créez en quelques secondes. Vous pa
 
 ## Comment ça marche
 
-1. **Créez un ciel** — choisissez l'occasion, le fuseau horaire et le nom du destinataire. Un code et un lien sont générés immédiatement.
-2. **Partagez le lien** — par message, WhatsApp, carte Story 9:16, QR code ou rappel calendrier `.ics`. Aucun compte n'est demandé aux participants.
-3. **Accrochez des étoiles** — texte jusqu'à 240 caractères, photo, message vocal de 20 s ou lien vers une chanson (HTTPS). Chaque case est attribuée de façon atomique.
-4. **Laissez la magie opérer** — les métadonnées sont visibles tout de suite, mais le contenu reste scellé dans Postgres jusqu'à `unlock_at`. La révélation est décidée par le serveur, jamais par l'horloge du téléphone.
-5. **Ouvrez, puis laissez partir** — les ciels sont conservés jusqu'au 31 janvier dans le fuseau du ciel, puis purgés automatiquement par une tâche planifiée. L'organisateur peut aussi tout supprimer à tout moment.
+**Le parcours direct (par défaut) :**
+
+1. **Choisissez Noël ou Janvier** dès l'ouverture du site.
+2. **Écrivez votre vœu** (jusqu'à 240 caractères, anonyme, sans compte).
+3. **Cliquez « Sceller mon vœu »** : une étoile scellée est générée automatiquement, avec la date d'ouverture, le compte à rebours et un lien à partager.
+
+**Le parcours partagé (optionnel) :**
+
+Pour recevoir les vœux de plusieurs proches dans un même ciel, utilisez « Créer un ciel partagé » : un code à 8 caractères et un lien d'invitation permettent à chacun d'ajouter une étoile (texte, photo, vocal ou chanson), avec un kit de partage complet et un espace organisateur.
+
+Dans les deux cas, les métadonnées sont visibles tout de suite mais le contenu reste scellé dans Postgres jusqu'à `unlock_at`, calculé côté serveur dans le fuseau du visiteur — jamais d'après l'horloge du téléphone. Les ciels sont conservés jusqu'au 31 janvier puis purgés automatiquement.
 
 > **Commencer tard ?** Si le créneau est déjà passé, l'étoile s'ouvre immédiatement : personne n'est frustré.
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowLeft, Gift, HelpCircle, LockKeyhole, MoonStar, Music, ShieldCheck,
-  Trash2, VolumeX,
+  ArrowLeft, Check, Copy, Gift, HelpCircle, LockKeyhole, MoonStar, Music,
+  ShieldCheck, Snowflake, Sparkles, Trash2, VolumeX,
 } from 'lucide-react'
-import { createSky, deleteSky, getSky, getStars, recoverSky } from './lib/api'
+import { createSky, deleteSky, getSky, getStars, recoverSky, sealStar } from './lib/api'
 import {
   buildUrl, forgetOwnerToken, getRememberedOwnerToken, isValidCode,
   listMySkies, makeCode, makeOwnerToken, readFragmentToken, rememberOwnerToken,
@@ -53,6 +53,12 @@ function App() {
   const [theme, setTheme] = useState('midnight')
   const [timezone] = useState(localTimezone)
   const [joinCode, setJoinCode] = useState('')
+  const [wishOccasion, setWishOccasion] = useState(params.get('fete') === 'janvier' ? 'newyear' : 'christmas')
+  const [wishText, setWishText] = useState('')
+  const [wishError, setWishError] = useState('')
+  const [sealing, setSealing] = useState(false)
+  const [sealed, setSealed] = useState(null)
+  const [copiedSeal, setCopiedSeal] = useState(false)
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -77,7 +83,10 @@ function App() {
     setOwnerError('')
   }, [])
 
-  const musicMode = (view === 'sky' || view === 'created') && sky ? sky.mode : mode
+  let musicMode = mode
+  if (view === 'sealed' && sealed) musicMode = sealed.mode
+  else if (view === 'home') musicMode = wishOccasion === 'newyear' ? 'newyear' : 'christmas'
+  else if ((view === 'sky' || view === 'created') && sky) musicMode = sky.mode
   const musicOccasion = musicMode === 'newyear' ? 'newyear' : 'christmas'
   const { musicOn, currentTrack, toggle } = useMusic(musicOccasion)
 
@@ -172,6 +181,74 @@ function App() {
       if (!skyCreated) forgetOwnerToken(newCode)
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleSealWish(event) {
+    event.preventDefault()
+    const body = wishText.trim()
+    if (!body) {
+      setWishError('Écris ton vœu avant de le sceller.')
+      return
+    }
+    setWishError('')
+    setSealing(true)
+    const newCode = makeCode()
+    const token = makeOwnerToken()
+    const newyear = wishOccasion === 'newyear'
+    const wishMode = newyear ? 'newyear' : 'midnight'
+    const wishTheme = newyear ? 'gold' : 'midnight'
+    try {
+      await createSky({
+        code: newCode,
+        ownerToken: token,
+        recipientName: newyear ? 'Nouvel An' : 'Noël',
+        mode: wishMode,
+        theme: wishTheme,
+        timezone,
+      })
+      rememberOwnerToken(newCode, token)
+      saveMySky({ code: newCode, recipient_name: newyear ? 'Nouvel An' : 'Noël', mode: wishMode, theme: wishTheme })
+      await sealStar({
+        code: newCode,
+        authorName: 'Anonyme',
+        anonymous: true,
+        slot: null,
+        body,
+        mediaKind: null,
+        mediaMime: null,
+        mediaData: null,
+        songUrl: null,
+      })
+      const meta = await getSky(newCode)
+      setSky(meta)
+      setStars([])
+      setOwnerToken(token)
+      setSealed({
+        code: newCode,
+        mode: wishMode,
+        unlockAt: meta?.unlock_at || (newyear ? nextNewYearUnlock() : nextChristmasUnlock()),
+        timezone: meta?.timezone || timezone,
+        shareUrl: buildUrl({ code: newCode }),
+      })
+      setWishText('')
+      setCopiedSeal(false)
+      setView('sealed')
+    } catch (err) {
+      setWishError(err.message)
+    } finally {
+      setSealing(false)
+    }
+  }
+
+  async function copySealedLink() {
+    if (!sealed) return
+    try {
+      await navigator.clipboard.writeText(sealed.shareUrl)
+      setCopiedSeal(true)
+      window.setTimeout(() => setCopiedSeal(false), 1800)
+    } catch {
+      setCopiedSeal(false)
     }
   }
 
@@ -295,12 +372,56 @@ function App() {
                 <div className="main-countdown">
                   <NextCelebrationCountdown />
                 </div>
-                <button className="primary" type="button" onClick={() => { setFormError(''); setView('create') }}>
-                  <Gift size={19} /> Créer mon ciel
-                </button>
+                <form className="wish-composer" onSubmit={handleSealWish}>
+                  <div className="occasion-tabs wish-occasions">
+                    <button
+                      type="button"
+                      className={wishOccasion === 'christmas' ? 'active' : ''}
+                      aria-pressed={wishOccasion === 'christmas'}
+                      onClick={() => { setWishOccasion('christmas'); setWishError('') }}
+                    >
+                      <strong><Snowflake size={17} /> Noël</strong>
+                      <small>Ouverture le 25 décembre à 00:00</small>
+                    </button>
+                    <button
+                      type="button"
+                      className={wishOccasion === 'newyear' ? 'active' : ''}
+                      aria-pressed={wishOccasion === 'newyear'}
+                      onClick={() => { setWishOccasion('newyear'); setWishError('') }}
+                    >
+                      <strong><Sparkles size={17} /> Janvier</strong>
+                      <small>Ouverture le 1er janvier à 00:00</small>
+                    </button>
+                  </div>
+                  <label className="wish-field">
+                    Ton vœu
+                    <textarea
+                      value={wishText}
+                      onChange={(event) => setWishText(event.target.value)}
+                      placeholder="Écris ton vœu en secret…"
+                      maxLength={240}
+                      rows={4}
+                      required
+                    />
+                  </label>
+                  <div className="wish-meta">
+                    <span>{wishText.length} / 240 · scellé automatiquement · sans compte</span>
+                  </div>
+                  {wishError && <p className="form-error" role="alert">{wishError}</p>}
+                  <button className="primary wish-submit" type="submit" disabled={sealing}>
+                    <LockKeyhole size={19} /> {sealing ? 'Scellement en cours…' : 'Sceller mon vœu'}
+                  </button>
+                </form>
               </div>
 
               <aside className="side-column">
+                <div className="panel shared-sky-entry">
+                  <span className="eyebrow">Pour plusieurs proches</span>
+                  <p>Crée un ciel partagé avec un code à 8 caractères pour que chacun accroche son étoile.</p>
+                  <button className="secondary" type="button" onClick={() => { setFormError(''); setView('create') }}>
+                    <Gift size={17} /> Créer un ciel partagé
+                  </button>
+                </div>
                 <form className="panel join-panel" onSubmit={handleJoin}>
                   <span className="eyebrow">Rejoindre un ciel</span>
                   <label>
@@ -402,6 +523,38 @@ function App() {
               </aside>
             </section>
           )}
+        </section>
+      )}
+
+      {view === 'sealed' && sealed && (
+        <section className="sealed-layout">
+          <div className="panel sealed-card">
+            <span className="eyebrow">Vœu scellé · {sealed.mode === 'newyear' ? 'Nouvel An' : 'Noël'}</span>
+            <div className="sealed-star" aria-hidden="true"><LockKeyhole size={42} /></div>
+            <h1>Ton vœu est scellé.</h1>
+            <p>
+              Il restera secret jusqu’au <strong>{formatUnlock(sealed.unlockAt, sealed.timezone)}</strong>
+              {' '}(fuseau {sealed.timezone}). Personne ne peut le lire avant, pas même toi via le lien public.
+            </p>
+            <Countdown target={sealed.unlockAt} />
+            <div className="sealed-link">
+              <label>Lien du ciel scellé
+                <input value={sealed.shareUrl} readOnly onFocus={(event) => event.target.select()} />
+              </label>
+              <button className="secondary small" type="button" onClick={copySealedLink}>
+                {copiedSeal ? <Check size={16} /> : <Copy size={16} />}
+                {copiedSeal ? 'Lien copié' : 'Copier le lien'}
+              </button>
+            </div>
+            <div className="sealed-actions">
+              <button className="primary" type="button" onClick={() => { setSealed(null); setView('home') }}>
+                Écrire un autre vœu
+              </button>
+              <button className="secondary" type="button" onClick={() => navigate(buildUrl({ code: sealed.code, token: ownerToken }), 'sky')}>
+                Voir mon ciel
+              </button>
+            </div>
+          </div>
         </section>
       )}
 
