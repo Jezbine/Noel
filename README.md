@@ -1,50 +1,92 @@
-# Noël & Nouvel An — une boîte à messages scellés
+# Noël & Nouvel An
 
-> **Grand public, zéro compte, un seul lien.** Tes proches t'écrivent en secret ; les messages s'ouvrent à Noël, une étoile par jour en Avent, ou le 1er janvier pour le Nouvel An.
+Une jolie boîte à messages secrets, simple à utiliser et sans inscription.
 
-## État implémenté
+Avec ce site, une personne crée un « ciel » pour Noël ou le Nouvel An. Ses proches y déposent des mots, des photos ou des souvenirs vocaux. Tout reste scellé jusqu'au jour et à l'heure de l'ouverture.
 
-- **Application « ciel / étoiles »** en React 19 + Vite 8 + Supabase : créer un ciel pour Noël (`midnight` ou `advent`) ou le Nouvel An (`newyear`), partager un code à 8 caractères ou un lien, accrocher des étoiles (texte 240 car., photo, vocal 20 s, lien chanson), révélation calculée côté serveur, kit de partage (lien, WhatsApp, carte Story 9:16, QR, rappel `.ics`), espace organisateur avec suppression totale.
-- **Nouvel An** : ouverture le 1er janvier à 00:00 dans le fuseau choisi ; playlist dédiée avec *Auld Lang Syne*.
-- **« Commencer tard »** : si la date/creneau est déjà passé, l'étoile s'ouvre immédiatement (`unlock_at = now()`), sans frustration pour les retardataires.
-- **Migrations 0001–0004 appliquées** sur le projet Supabase `Noel` (`sqwwmespnamxlvlxazrq`), dont [`0004_newyear_retention.sql`](supabase/migrations/0004_newyear_retention.sql) (Nouvel An, conservation jusqu'au 31 janvier dans le fuseau du ciel, purge quotidienne `pg_cron` à 03:00 UTC).
-- **PWA installable** (manifeste + service worker qui ne met en cache que les fichiers statiques, jamais les appels Supabase ni les messages).
-- **Dépôt sans fichier `.json` superflu** : `.npmrc` (`package-lock=false`), règles Oxlint passées en ligne de commande, en-têtes de sécurité dans `index.html` et `public/_headers`. Seul `package.json` subsiste, indispensable à npm/Vite.
-- **`.env` local configuré** (ignoré par Git) avec l’URL du projet et la clé **publishable**. Aucun secret serveur ni jeton d’administration dans le dépôt ni dans le bundle.
+## Ce que tu peux faire
 
-## Configuration Supabase
+### Créer un ciel
 
-Le jeton d'administration (`sbp_…`) ne doit **jamais** être utilisé dans l'application ni commité. Révoque-le dans **Supabase → Account → Access Tokens** après usage ; il n'est pas nécessaire au fonctionnement du site.
+L'organisateur choisit :
 
-1. Sur une nouvelle base, exécuter dans l'ordre [`0001_sky.sql`](supabase/migrations/0001_sky.sql), [`0002_hardening.sql`](supabase/migrations/0002_hardening.sql), [`0003_persistent_ratelimit.sql`](supabase/migrations/0003_persistent_ratelimit.sql) et [`0004_newyear_retention.sql`](supabase/migrations/0004_newyear_retention.sql). Toutes sont déjà appliquées sur le projet `Noel`.
-2. Récupérer **Project URL** + **Publishable key** dans **Settings → API Keys** (jamais `sb_secret_…`, jamais `service_role`).
-3. Renseigner `.env` à la racine :
+- le prénom du destinataire ;
+- Noël ou le Nouvel An ;
+- le rituel : toutes les étoiles ensemble, une étoile par jour pour l'Avent, ou le réveillon du Nouvel An ;
+- un style de ciel ;
+- l'heure à laquelle les messages pourront être découverts.
 
-   ```dotenv
-   VITE_SUPABASE_URL=https://<ref>.supabase.co
-   VITE_SUPABASE_ANON_KEY=sb_publishable_...
-   ```
+Le site crée ensuite un code court de 8 caractères et un lien à partager.
 
-4. `npm install`, `npm run dev`, `npm run lint`, `npm run build`.
+### Ajouter une étoile
 
-## Modèle de sécurité (vérifié par tests d'intrusion)
+N'importe quel proche peut rejoindre le ciel avec le code ou le lien. Il peut écrire un message, ajouter une photo, enregistrer un petit vocal ou proposer une chanson.
 
-| Risque | Protection effective |
-|---|---|
-| Spoiler via l'API avant minuit | Tables `stars` (métadonnées) et `star_contents` (contenu) séparées ; privilèges directs révoqués (`401` sur `/rest/v1/star_contents`) ; `get_stars` renvoie `body`/`media_data` = `null` tant que `now() < unlock_at` côté Postgres + RLS `content_after_unlock`. |
-| Changer l'heure du téléphone | `unlock_at` calculé par Postgres via `make_timestamptz(..., timezone)` ; comparaison faite par `now()` côté serveur. Le client ne fournit jamais l'heure. |
-| Injection SQL / élévation de privilèges | Uniquement des fonctions `SECURITY DEFINER` avec `set search_path = ''`, accès par paramètres ; Supabase accorde automatiquement `EXECUTE` aux nouveaux objets → les helpers internes et `purge_expired_skies()` sont explicitement révoqués de `anon`/`authenticated`. |
-| Fichier malveillant déguisé en image/audio | Validation côté serveur du type MIME **et** des octets de signature (JPEG/PNG/WebP/GIF, WebM/Ogg/MP4/MP3), taille ≤ 2,7 Mo base64 décodée, liens chanson `https://` uniquement. |
-| Vol de la clé organisateur | Token aléatoire 256 bits généré par `crypto.getRandomValues`, stocké uniquement en **SHA-256** côté base ; transmis dans le fragment `#k=` (jamais envoyé au serveur) et en `sessionStorage` de l'onglet, jamais dans `localStorage` ni dans les liens d'invitation. |
-| Prises de case simultanées / abus | `insert ... on conflict (sky_id, slot) do nothing` atomique ; limitations de débit par `client_id` hashé **et par IP** (`x-forwarded-for` salé en SHA-256, aucune IP brute stockée), plafond global de tentatives par ciel, 100 étoiles/ciel et 12 étoiles/client/ciel. Les compteurs sont incrémentés **avant** la validation dans une transaction distincte : même les tentatives invalides ou refusées consomment le quota. |
-| Fuite de vie privée | Auteur anonyme remplacé par « Anonyme » côté serveur (aucun prénom conservé), `noindex`/`no-referrer`, en-têtes CSP / Referrer-Policy / Permissions-Policy (`index.html`, `public/_headers`), zéro cookie ni traceur, suppression définitive par le propriétaire. |
-| Révélation côté client | L'interface utilise le booléen `revealed` et `revealed_count` calculés par Postgres, pas l'horloge du téléphone ; « commencer tard » affiche « déjà ouverte » sans décalage. |
-| Purge des vieux ciels | Conservation jusqu'au 31 janvier dans le fuseau du ciel ; `purge_expired_skies()` nettoie ensuite les ciels et compteurs expirés. `pg_cron` est activé sur le projet et exécute la purge chaque jour à 03:00 UTC (`cron.job` : `purge-expired-skies`), avec un nettoyage opportuniste borné en complément. |
+En calendrier de l'Avent, chacun choisit une case libre du 1er au 24 décembre. Chaque case correspond à une ouverture différente.
 
-### Écart volontaire au cahier des charges initial
+L'auteur peut apparaître avec son prénom ou rester anonyme.
 
-Le design initial prévoyait un bucket Storage privé avec URL signée et des Edge Functions. Sans Edge Functions ni secret côté client, les médias sont stockés en base dans `star_contents` (table privée, ≤ 2,7 Mo par étoile) : **aucune URL publique ni URL signée réutilisable ne peut fuiter**, et le verrouillage est assuré uniquement par Postgres. Pour un volume important, l'évolution naturelle est un bucket Storage privé avec URL signée de courte durée émise après déverrouillage.
+### Découvrir les messages
 
-### Pistes pour une version ultérieure
+À la date prévue :
 
-Export souvenir (PDF / vidéo 9:16) avant purge, rappels programmés, internationalisation.
+- les étoiles ouvertes deviennent visibles ;
+- les textes sont affichés ;
+- les photos et les messages vocaux peuvent être consultés ;
+- les liens de chansons restent disponibles.
+
+Avant l'ouverture, le contenu reste secret. Il est inutile de modifier l'heure de son téléphone : l'ouverture est gérée par le service sécurisé de l'application.
+
+Si le ciel est créé après la date prévue, les étoiles concernées s'ouvrent immédiatement.
+
+## Comment partager
+
+Depuis son espace, l'organisateur peut partager :
+
+- un code à transmettre par message ;
+- un lien direct ;
+- un message WhatsApp prérempli ;
+- une carte verticale prête pour une Story ;
+- un QR code ;
+- un rappel dans un agenda.
+
+La personne invitée n'a besoin ni de compte ni de mot de passe.
+
+## Garder la maîtrise de son ciel
+
+Lorsqu'il crée le ciel, l'organisateur reçoit un lien privé de récupération. Il peut le conserver pour :
+
+- ouvrir son espace organisateur ;
+- vérifier son lien de propriété ;
+- supprimer définitivement le ciel et toutes les étoiles associées.
+
+Ce lien privé ne doit pas être partagé avec les invités.
+
+## Confidentialité
+
+- Aucun compte n'est demandé aux proches.
+- Aucun message n'est publié avant son heure d'ouverture.
+- Une participation peut rester anonyme.
+- Aucun cookie publicitaire ni outil de suivi publicitaire n'est utilisé.
+- Les messages sont supprimés définitivement lorsque l'organisateur supprime son ciel ou après la période de conservation prévue.
+- Les liens publics permettent d'ajouter ou de découvrir les étoiles, mais pas d'administrer le ciel.
+
+## Les cadeaux contenus dans le ciel
+
+Le ciel peut accueillir :
+
+- un mot jusqu'à 240 caractères ;
+- une photo ;
+- un vocal de 20 secondes maximum ;
+- un lien vers une chanson disponible en HTTPS.
+
+Les limites servent à conserver l'expérience simple, rapide et adaptée aux appareils mobiles.
+
+## Quand utiliser l'application ?
+
+- Pour recevoir des pensées chaleureuses à Noël
+- Pour ouvrir les messages envoyés par les proches tout au long de l'Avent
+- Pour commencer l'année avec les vœux du réveillon
+- Pour créer une surprise familiale, amicale ou collective
+
+Un seul lien suffit pour lancer l'invitation et réunir les étoiles autour de la personne qui compte.
