@@ -3,7 +3,7 @@
 > **Un lien, zéro compte, des messages qui s'ouvrent au bon moment.**  
 > Vos proches écrivent en secret ; les étoiles se révèlent à Noël, jour par jour en Avent, ou le 1er janvier à minuit.
 
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white) ![Netlify](https://img.shields.io/badge/Netlify-Deploy-00C7B7?logo=netlify&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-Installable-2E7D32)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ECF8E?logo=supabase&logoColor=white) ![Netlify](https://img.shields.io/badge/Netlify-Deploy-00C7B7?logo=netlify&logoColor=white)
 
 ---
 
@@ -35,7 +35,7 @@ Un « ciel » est un espace privé que vous créez en quelques secondes. Vous pa
 - **Médias intégrés** : photo (JPEG/PNG/WebP/GIF), vocal 20 s (WebM/Ogg/MP4), lien chanson — validation du type MIME *et* de la signature des octets côté serveur, ≤ 2,7 Mo par étoile.
 - **Kit de partage** : lien, WhatsApp, carte Story 9:16, QR code téléchargeable, rappel `.ics`.
 - **Espace organisateur** : token privé à 256 bits (stocké uniquement en SHA-256 côté base, transmis dans le fragment `#k=` du lien), supervision et suppression définitive.
-- **PWA installable** : manifeste + service worker qui ne met en cache que les fichiers statiques, jamais les messages ni les appels API.
+- **Site web direct** : aucune installation, aucun compte ; les messages ne sont jamais mis en cache localement.
 - **Respect de la vie privée** : auteurs anonymisés (« Anonyme »), zéro cookie ni traceur, `noindex` / `no-referrer`, en-têtes CSP et Referrer-Policy.
 
 ## Stack
@@ -92,7 +92,7 @@ src/
   components/    # SkyBoard, StarComposer, Countdown, ShareKit, Decorations
   lib/           # api, security, music, share, time, supabase
   App.jsx        # orchestration du ciel et des états
-public/          # audio, icônes SVG, manifeste, service worker, _headers
+public/          # audio, icônes SVG, en-têtes de sécurité (_headers)
 supabase/
   migrations/    # schéma, durcissement, limitation de débit, rétention
   schema.sql     # référence du schéma
