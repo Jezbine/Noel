@@ -13,7 +13,7 @@ import {
   formatUnlock, localTimezone, nextChristmasUnlock, nextNewYearUnlock,
 } from './lib/time'
 import { useMusic } from './lib/music'
-import { skyShareUrl } from './lib/share'
+import { skyShareUrl, whatsappShareUrl, whatsappWishUrl } from './lib/share'
 import Countdown, { NextCelebrationCountdown } from './components/Countdown'
 import Decorations from './components/Decorations'
 import ShareKit from './components/ShareKit'
@@ -59,6 +59,8 @@ function App() {
   const [sealing, setSealing] = useState(false)
   const [sealed, setSealed] = useState(null)
   const [copiedSeal, setCopiedSeal] = useState(false)
+  const [wishPrompt, setWishPrompt] = useState('ask')
+  const [showOwnerRecover, setShowOwnerRecover] = useState(false)
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -78,6 +80,8 @@ function App() {
     setCode(isValidCode(nextCode) ? nextCode : '')
     setOwnerToken(readFragmentToken() || (isValidCode(nextCode) ? getRememberedOwnerToken(nextCode) : ''))
     setView(nextView)
+    setWishPrompt('ask')
+    setShowOwnerRecover(false)
     setFormError('')
     setSkyError('')
     setOwnerError('')
@@ -101,6 +105,8 @@ function App() {
       setStars([])
       setLoadingSky(Boolean(validCode))
       setView(validCode ? 'sky' : current.get('vue') === 'how' ? 'how' : 'home')
+      setWishPrompt('ask')
+      setShowOwnerRecover(false)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -324,9 +330,15 @@ function App() {
           <MoonStar size={19} /> Noël & Nouvel An
         </button>
         <div className="topbar-actions">
-          <button className="sound-button" type="button" onClick={toggle} title={musicOn ? currentTrack : 'Activer la musique'}>
+          <button
+            className="sound-button"
+            type="button"
+            onClick={toggle}
+            aria-label={musicOn ? 'Couper la musique' : 'Activer la musique'}
+            title={musicOn ? `Couper la musique · ${currentTrack}` : 'Activer la musique'}
+          >
             {musicOn ? <Music size={18} /> : <VolumeX size={18} />}
-            <span>{musicOn ? currentTrack : 'Activer la musique'}</span>
+            <span>{musicOn ? 'Couper la musique' : 'Activer la musique'}</span>
           </button>
           <button className="guide-button" type="button" onClick={() => navigate('/?vue=how', 'how')}>
             <HelpCircle size={18} /> Comment ça marche
@@ -538,13 +550,23 @@ function App() {
             </p>
             <Countdown target={sealed.unlockAt} />
             <div className="sealed-link">
-              <label>Lien du ciel scellé
+              <label>Lien du vœu scellé
                 <input value={sealed.shareUrl} readOnly onFocus={(event) => event.target.select()} />
               </label>
-              <button className="secondary small" type="button" onClick={copySealedLink}>
-                {copiedSeal ? <Check size={16} /> : <Copy size={16} />}
-                {copiedSeal ? 'Lien copié' : 'Copier le lien'}
-              </button>
+              <div className="sealed-link-actions">
+                <button className="secondary small" type="button" onClick={copySealedLink}>
+                  {copiedSeal ? <Check size={16} /> : <Copy size={16} />}
+                  {copiedSeal ? 'Lien copié' : 'Copier'}
+                </button>
+                <a
+                  className="primary small"
+                  href={whatsappWishUrl(sealed.code, sealed.mode)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Envoyer sur WhatsApp
+                </a>
+              </div>
             </div>
             <div className="sealed-actions">
               <button className="primary" type="button" onClick={() => { setSealed(null); setView('home') }}>
@@ -592,8 +614,16 @@ function App() {
                 {revealedCount < stars.length && <Countdown target={nextUnlock || sky.unlock_at} />}
                 <div className="sky-hero-actions">
                   <button className="secondary small" type="button" onClick={copyContributorLink}>
-                    {copiedJoin ? 'Lien copié' : 'Copier le lien d’invitation'}
+                    {copiedJoin ? 'Lien copié' : 'Copier le lien'}
                   </button>
+                  <a
+                    className="primary small"
+                    href={whatsappShareUrl(sky.code, sky.recipient_name, sky.mode)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Envoyer sur WhatsApp
+                  </a>
                   {view === 'created' && (
                     <button className="secondary small" type="button" onClick={() => navigate(buildUrl({ code: sky.code, token: ownerToken }), 'sky')}>
                       Voir mon ciel
@@ -606,9 +636,27 @@ function App() {
 
               <SkyBoard sky={sky} stars={stars} />
 
-              <div className="composer-wrap">
-                <StarComposer sky={sky} stars={stars} onSealed={() => loadSky(sky.code)} />
-              </div>
+              {wishPrompt === 'ask' && view === 'sky' && (
+                <div className="panel wish-ask">
+                  <span className="eyebrow">À toi aussi</span>
+                  <h2>Tu veux sceller ton vœu ?</h2>
+                  <p>Un petit mot secret, ouvert en même temps que le ciel. Sans compte, sans interruption.</p>
+                  <div className="wish-ask-actions">
+                    <button className="primary" type="button" onClick={() => setWishPrompt('write')}>
+                      <LockKeyhole size={17} /> Oui, écrire mon vœu
+                    </button>
+                    <button className="secondary" type="button" onClick={() => setWishPrompt('dismiss')}>
+                      Non merci
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {(view === 'created' || wishPrompt === 'write') && (
+                <div className="composer-wrap">
+                  <StarComposer sky={sky} stars={stars} onSealed={() => loadSky(sky.code)} />
+                </div>
+              )}
 
               {ownerToken ? (
                 <div className="owner-box">
@@ -619,16 +667,23 @@ function App() {
                   </button>
                 </div>
               ) : (
-                <form className="panel owner-recover" onSubmit={handleRecover}>
-                  <span className="eyebrow">Je suis l’organisateur</span>
-                  <p>Colle ta clé privée (celle qui suit <code>#k=</code> dans ton lien de récupération) pour administrer ou supprimer ce ciel.</p>
-                  <label>
-                    Clé privée
-                    <input value={recoverInput} onChange={(event) => setRecoverInput(event.target.value)} autoComplete="off" spellCheck="false" required />
-                  </label>
-                  {ownerError && <p className="form-error" role="alert">{ownerError}</p>}
-                  <button className="secondary small" type="submit">Vérifier ma clé</button>
-                </form>
+                <div className="owner-recover-wrap">
+                  <button className="text-button" type="button" onClick={() => setShowOwnerRecover((value) => !value)}>
+                    {showOwnerRecover ? 'Fermer l’espace organisateur' : 'Je suis l’organisateur de ce ciel'}
+                  </button>
+                  {showOwnerRecover && (
+                    <form className="panel owner-recover" onSubmit={handleRecover}>
+                      <span className="eyebrow">Je suis l’organisateur</span>
+                      <p>Colle ta clé privée (celle qui suit <code>#k=</code> dans ton lien de récupération) pour administrer ou supprimer ce ciel.</p>
+                      <label>
+                        Clé privée
+                        <input value={recoverInput} onChange={(event) => setRecoverInput(event.target.value)} autoComplete="off" spellCheck="false" required />
+                      </label>
+                      {ownerError && <p className="form-error" role="alert">{ownerError}</p>}
+                      <button className="secondary small" type="submit">Vérifier ma clé</button>
+                    </form>
+                  )}
+                </div>
               )}
             </>
           )}

@@ -26,7 +26,7 @@ export default function ShareKit({ sky, ownerToken = '' }) {
       setCopied(key)
       window.setTimeout(() => setCopied(''), 1800)
     } catch {
-      window.alert('Copie impossible : sélectionne le texte manuellement.')
+      setShareError('Copie impossible : sélectionne le texte manuellement.')
     }
   }
 

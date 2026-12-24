@@ -25,6 +25,12 @@ export function whatsappShareUrl(code, recipientName, mode = 'midnight') {
   return `https://wa.me/?text=${encodeURIComponent(text)}`
 }
 
+export function whatsappWishUrl(code, mode = 'midnight') {
+  const { opening } = shareCopy(mode)
+  const text = `✨ Un vœu scellé t’attend !\n\nOuvre-le ici :\n${skyShareUrl(code)}\n\n${opening}`
+  return `https://wa.me/?text=${encodeURIComponent(text)}`
+}
+
 export async function qrDataUrl(url) {
   const { default: QRCode } = await import('qrcode')
   return QRCode.toDataURL(url, {

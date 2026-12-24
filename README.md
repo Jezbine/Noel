@@ -25,7 +25,8 @@ Un « ciel » est un espace privé que vous créez en quelques secondes. Vous pa
 
 1. **Choisissez Noël ou Janvier** dès l'ouverture du site.
 2. **Écrivez votre vœu** (jusqu'à 240 caractères, anonyme, sans compte).
-3. **Cliquez « Sceller mon vœu »** : une étoile scellée est générée automatiquement, avec la date d'ouverture, le compte à rebours et un lien à partager.
+3. **Cliquez « Sceller mon vœu »** : une étoile scellée est générée automatiquement, avec la date d'ouverture, le compte à rebours et un lien à **copier** ou à **envoyer sur WhatsApp**.
+4. **Le destinataire ouvre le lien** : il voit le compte à rebours et le vœu scellé (qui se révèle à l'heure prévue), puis une question discrète s'il souhaite lui aussi sceller un vœu — sans fenêtre pop-up ni interruption pendant l'écriture.
 
 **Le parcours partagé (optionnel) :**
 

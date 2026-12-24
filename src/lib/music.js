@@ -100,10 +100,12 @@ function createMusicPlayer(occasion, onTrackChange, onPlaybackError) {
   }
 }
 
+// Un seul lecteur à la fois : toute nouvelle tentative coupe la précédente,
+// et un compteur de génération ignore les promesses d'une tentative périmée.
 export function useMusic(occasion = 'christmas') {
   const playerRef = useRef(null)
   const gestureRef = useRef([])
-  const disabledRef = useRef(false)
+  const mutedRef = useRef(false)
   const generationRef = useRef(0)
   const [musicOn, setMusicOn] = useState(false)
   const [currentTrack, setCurrentTrack] = useState('')
@@ -115,21 +117,24 @@ export function useMusic(occasion = 'christmas') {
     gestureRef.current = []
   }, [])
 
-  const stop = useCallback(() => {
+  const stopPlayer = useCallback(() => {
     playerRef.current?.stop()
     playerRef.current = null
     setMusicOn(false)
     setCurrentTrack('')
   }, [])
 
-  const start = useCallback(({ announceError = false } = {}) => {
+  const start = useCallback(() => {
+    generationRef.current += 1
     const generation = generationRef.current
-    const player = createMusicPlayer(occasion, setCurrentTrack, (error) => {
+    stopPlayer()
+    if (mutedRef.current) return
+
+    const player = createMusicPlayer(occasion, setCurrentTrack, () => {
       if (playerRef.current !== player) return
-      playerRef.current = null
-      setMusicOn(false)
-      setCurrentTrack('')
-      if (announceError) window.alert(`Lecture audio interrompue : ${error.message}`)
+      mutedRef.current = true
+      clearGestureListeners()
+      stopPlayer()
     })
     playerRef.current = player
     player.start().then(() => {
@@ -139,34 +144,31 @@ export function useMusic(occasion = 'christmas') {
       }
       clearGestureListeners()
       setMusicOn(true)
-    }).catch((error) => {
+    }).catch(() => {
       if (generation !== generationRef.current || playerRef.current !== player) return
       player.stop()
-      playerRef.current = null
-      setMusicOn(false)
-      setCurrentTrack('')
-      if (announceError) window.alert(`Lecture audio impossible : ${error.message}`)
+      if (playerRef.current === player) {
+        playerRef.current = null
+        setMusicOn(false)
+        setCurrentTrack('')
+      }
     })
-  }, [occasion, clearGestureListeners])
+  }, [occasion, stopPlayer, clearGestureListeners])
 
   useEffect(() => {
-    generationRef.current += 1
-    stop()
-    clearGestureListeners()
-    if (disabledRef.current) return
-
-    // Tentative immédiate ; si le navigateur bloque l'autoplay, le premier
-    // geste de l'utilisateur lance la lecture sans passer par le bouton.
     start()
+    if (mutedRef.current) return undefined
 
-    const onFirstGesture = () => {
-      if (disabledRef.current || playerRef.current) return
+    // Repli autoplay : le premier geste (hors bouton muet) lance la lecture.
+    const onFirstGesture = (event) => {
+      if (mutedRef.current || playerRef.current) return
+      if (event.target?.closest?.('.sound-button')) return
       clearGestureListeners()
       start()
     }
     const events = ['pointerdown', 'keydown', 'touchstart']
     gestureRef.current = events.map((type) => {
-      const handler = () => onFirstGesture()
+      const handler = (event) => onFirstGesture(event)
       window.addEventListener(type, handler, true)
       return [type, handler]
     })
@@ -174,22 +176,19 @@ export function useMusic(occasion = 'christmas') {
     return () => {
       generationRef.current += 1
       clearGestureListeners()
-      stop()
+      stopPlayer()
     }
-  }, [occasion, start, stop, clearGestureListeners])
+  }, [start, stopPlayer, clearGestureListeners])
 
   function toggle() {
-    if (musicOn) {
-      disabledRef.current = true
-      clearGestureListeners()
-      stop()
-      return
-    }
-    disabledRef.current = false
     clearGestureListeners()
-    stop()
-    start({ announceError: true })
+    mutedRef.current = musicOn
+    start()
   }
 
-  return { musicOn, currentTrack, toggle, stop }
+  return { musicOn, currentTrack, toggle, stop: () => {
+    clearGestureListeners()
+    mutedRef.current = true
+    stopPlayer()
+  } }
 }

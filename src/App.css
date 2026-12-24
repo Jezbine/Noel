@@ -147,11 +147,11 @@ h1, h2 {
   transition: transform 180ms ease, border-color 180ms ease;
 }
 
-.primary { color: #17182a; background: linear-gradient(135deg, #f7de8c, #c99c3f); box-shadow: 0 14px 34px rgba(211, 170, 79, 0.16); }
+.primary { color: #17182a; text-decoration: none; background: linear-gradient(135deg, #f7de8c, #c99c3f); box-shadow: 0 14px 34px rgba(211, 170, 79, 0.16); }
 .secondary { color: #f7f2df; text-decoration: none; background: rgba(255, 255, 255, 0.06); }
 .primary:hover, .secondary:hover { transform: translateY(-2px); border-color: rgba(237, 201, 112, 0.55); }
 .primary:disabled, .secondary:disabled { cursor: wait; opacity: 0.6; transform: none; }
-.secondary.small { min-height: 38px; padding: 0 12px; font-size: 13px; }
+.primary.small, .secondary.small { min-height: 38px; padding: 0 12px; font-size: 13px; }
 .secondary.danger { color: #ffd7d7; border-color: rgba(255, 120, 120, 0.32); background: rgba(180, 40, 40, 0.16); }
 .secondary.danger:hover { border-color: rgba(255, 120, 120, 0.6); }
 
@@ -446,8 +446,27 @@ code { color: #f1d58b; font-size: 0.95em; }
 }
 .sealed-link { display: grid; gap: 10px; width: min(500px, 100%); }
 .sealed-link label { text-align: left; }
-.sealed-link .secondary { justify-self: center; }
+.sealed-link-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.sealed-link-actions .primary, .sealed-link-actions .secondary { text-decoration: none; }
 .sealed-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+.wish-ask { display: grid; justify-items: center; gap: 12px; padding: 28px 24px; text-align: center; }
+.wish-ask h2 { margin: 0; font-size: clamp(24px, 4vw, 34px); }
+.wish-ask p { max-width: 440px; margin: 0; color: #c7cbe0; font-size: 14px; line-height: 1.6; }
+.wish-ask-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.owner-recover-wrap { display: grid; gap: 12px; justify-items: center; }
+.text-button {
+  padding: 6px 10px;
+  border: 0;
+  color: #97a0bd;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-button:hover { color: #e8c66b; }
 
 @keyframes twinkle { 50% { opacity: 0.15; transform: scale(0.5); } }
 @keyframes pulse { 50% { transform: scale(1.12); opacity: 0.5; } }
